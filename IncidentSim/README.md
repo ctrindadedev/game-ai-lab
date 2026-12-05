@@ -7,7 +7,7 @@
 
 ### Sobre o projeto
 
-Proposta de projeto final de [DIM0126 - Inteligência Artificial para Jogos I](../README.md), feito em dupla. **Situação: ideia, aguardando a opinião do professor.** Ainda não há código.
+Proposta de projeto final de [DIM0126 - Inteligência Artificial para Jogos I](../README.md), feito em dupla. **Situação: em desenvolvimento.** O contrato do ambiente está em [`incidentsim/env.py`](./incidentsim/env.py) e o cronograma e as decisões em [PLANEJAMENTO.md](./PLANEJAMENTO.md).
 
 A ideia é um agente "de plantão" para uma plataforma de dados simulada. O simulador sorteia falhas, o agente vê só os sintomas e precisa escolher a ação certa para recuperar o sistema com o menor prejuízo. O projeto compara três técnicas da disciplina nesse mesmo ambiente: árvore de comportamento, A* e Q-learning.
 
@@ -51,7 +51,7 @@ Enquanto algo está quebrado, o Gold fica desatualizado e o prejuízo sobe a cad
 
 ### Ações e recompensa
 
-Ações: **esperar**, **reiniciar**, **rollback**, **quarentena**, **reprocessar**.
+Ações: **esperar**, **reiniciar**, **rollback**, **quarentena**, **reprocessar**. Cada uma já vem com o componente onde faz sentido (`rollback_gateway`, `reiniciar_silver`, `quarentena_lote`, `reprocessar_lote`).
 
 Recompensa:
 - cada minuto com o Gold desatualizado custa **-1**
@@ -106,7 +106,9 @@ Nesse caso, o Q-learning chegou ao ótimo e o runbook perdeu um minuto por errar
 - **Tamanho do estado do Q-learning:** 6 componentes × 3 estados mais as pistas já dá centenas de estados. As pistas devem ser discretizadas em poucos valores (por exemplo, taxa de erro alta ou baixa).
 - **A\* determinístico:** o A* só funciona porque, com a semente fixa e a causa conhecida, o futuro é determinístico (inclusive o minuto em que a API volta).
 
-### Planejamento (4 semanas)
+### Planejamento original (4 semanas)
+
+Substituído pelo [PLANEJAMENTO.md](./PLANEJAMENTO.md), comprimido em 2 semanas.
 
 1. Ambiente pronto, com a política aleatória rodando
 2. Árvore de comportamento e A*, com os primeiros resultados
@@ -126,3 +128,12 @@ O simulador deve ficar com umas 150 a 200 linhas de Python.
 
 1. Otimizador de ordem de joins em SQL com A*, algoritmo genético e MCTS
 2. Agente que "joga" contra uma API REST para achar bugs
+
+### Como rodar
+
+```bash
+cd IncidentSim
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+pytest
+```

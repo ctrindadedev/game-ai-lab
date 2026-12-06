@@ -1,6 +1,5 @@
-"""Lado dos serviços: API externa, gateway e deploy (dono: Software).
+"""API externa, gateway e deploy.
 
-Incidentes
     API_CAIU     a API externa fica fora e o gateway também, com erro 502/timeout.
                  Volta sozinha depois de `api_volta_em` minutos; nenhuma ação acelera.
     DEPLOY_RUIM  o gateway fica fora com erro 500 até alguém fazer rollback.
@@ -18,38 +17,42 @@ from incidentsim.contrato import (
     FORA,
     GATEWAY,
     OK,
+    ACOES_SERVICO,
+    INCIDENTES_SERVICO,
     ROLLBACK_GATEWAY,
     Estado,
     Incidente,
 )
 
+INCIDENTES_DO_LADO = INCIDENTES_SERVICO
+ACOES_DO_LADO = ACOES_SERVICO
 
-def iniciar(estado: Estado, incidente: Incidente, volta_api: int) -> None:
-    """Começa um incidente de serviço."""
+
+def iniciar(estado: Estado, incidente: Incidente, duracao: int) -> None:
     estado.incidente = incidente
     estado.status[GATEWAY] = FORA
     if incidente is Incidente.API_CAIU:
         estado.status[API_EXTERNA] = FORA
         estado.erro_gateway = ERRO_502
-        estado.api_volta_em = volta_api
+        estado.api_volta_em = duracao
     elif incidente is Incidente.DEPLOY_RUIM:
         estado.erro_gateway = ERRO_500
     else:
         raise ValueError(f"{incidente!r} não é um incidente de serviço")
 
 
-def aplicar_acao(estado: Estado, acao: int) -> None:
-    """Efeito de uma ação de serviço (esperar ou rollback)."""
+def aplicar_acao(estado: Estado, acao: int) -> bool:
     if acao == ROLLBACK_GATEWAY and estado.incidente is Incidente.DEPLOY_RUIM:
         resolver(estado)
+    return False
 
 
-def avancar(estado: Estado) -> None:
-    """Passa 1 minuto do lado dos serviços: a API externa caída se aproxima da volta."""
+def avancar(estado: Estado) -> bool:
     if estado.incidente is Incidente.API_CAIU:
         estado.api_volta_em -= 1
         if estado.api_volta_em <= 0:
             resolver(estado)
+    return False
 
 
 def resolver(estado: Estado) -> None:

@@ -1,20 +1,11 @@
-"""Constantes e estado interno do IncidentSim, compartilhados por todos os módulos.
-
-A explicação do contrato está na docstring de `incidentsim/env.py`. Este
-arquivo existe para que `servicos.py` e `dados.py` importem as constantes sem
-import circular com o `env.py`.
-"""
+"""Constantes, estado interno e contrato dos lados do IncidentSim."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import IntEnum
-from typing import Optional
+from typing import Optional, Protocol
 
-
-# ---------------------------------------------------------------------------
-# Componentes e estados
-# ---------------------------------------------------------------------------
 
 COMPONENTES = ("api_externa", "gateway", "ingestao", "bronze", "silver", "gold")
 API_EXTERNA, GATEWAY, INGESTAO, BRONZE, SILVER, GOLD = range(len(COMPONENTES))
@@ -39,10 +30,6 @@ INCIDENTES_SERVICO = (Incidente.API_CAIU, Incidente.DEPLOY_RUIM)
 INCIDENTES_DADOS = (Incidente.LOTE_RUIM, Incidente.JOB_FALHOU)
 
 
-# ---------------------------------------------------------------------------
-# Ações (decisão 1: cada ação já vem com o seu alvo)
-# ---------------------------------------------------------------------------
-
 ESPERAR, ROLLBACK_GATEWAY, REINICIAR_SILVER, QUARENTENA_LOTE, REPROCESSAR_LOTE = range(5)
 ACOES = {
     ESPERAR: "esperar",
@@ -51,9 +38,9 @@ ACOES = {
     QUARENTENA_LOTE: "quarentena_lote",
     REPROCESSAR_LOTE: "reprocessar_lote",
 }
+ACOES_SERVICO = (ROLLBACK_GATEWAY,)
 ACOES_DADOS = (REINICIAR_SILVER, QUARENTENA_LOTE, REPROCESSAR_LOTE)
 
-# Conserto certo de cada incidente, para testes e para o runbook.
 CONSERTO = {
     Incidente.API_CAIU: (ESPERAR,),
     Incidente.DEPLOY_RUIM: (ROLLBACK_GATEWAY,),
@@ -62,15 +49,10 @@ CONSERTO = {
 }
 
 
-# ---------------------------------------------------------------------------
-# Parâmetros do episódio e da recompensa
-# ---------------------------------------------------------------------------
-
 DURACAO_EPISODIO = 120          # minutos (decisão 4)
 PROB_INCIDENTE = 0.05           # chance por minuto com tudo ok
 VOLTA_API_MIN, VOLTA_API_MAX = 5, 10  # minutos até a API externa voltar sozinha
 
-# Decisão 6 (06/12).
 CUSTO_MINUTO_GOLD = -1.0
 CUSTO_ACAO = {
     ESPERAR: 0.0,
@@ -82,10 +64,6 @@ CUSTO_ACAO = {
 PENALIDADE_DADO_RUIM = -50.0
 
 
-# ---------------------------------------------------------------------------
-# Estado interno (inclui a causa real, que a observação esconde)
-# ---------------------------------------------------------------------------
-
 @dataclass
 class Estado:
     minuto: int = 0
@@ -94,10 +72,22 @@ class Estado:
     gold_desatualizado: bool = False
     minutos_ok: int = 0         # minutos sem incidente até agora; indexa o sorteio
 
-    # Lado dos serviços
     erro_gateway: int = ERRO_NENHUM
     api_volta_em: int = 0       # minutos até a API externa voltar (só em API_CAIU)
 
-    # Lado dos dados (Dados pode acrescentar campos aqui)
     erro_validacao: int = BAIXO
     lote_em_quarentena: bool = False
+
+
+class Lado(Protocol):
+    INCIDENTES_DO_LADO: tuple[Incidente, ...]
+    ACOES_DO_LADO: tuple[int, ...]
+
+    def iniciar(self, estado: Estado, incidente: Incidente, duracao: int) -> None:
+        """`duracao`: minutos sorteados (VOLTA_API_MIN a VOLTA_API_MAX) para quem se resolve sozinho."""
+
+    def aplicar_acao(self, estado: Estado, acao: int) -> bool:
+        """Devolve True se mandou dado ruim para o Gold."""
+
+    def avancar(self, estado: Estado) -> bool:
+        """Devolve True se dado ruim chegou no Gold."""

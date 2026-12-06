@@ -100,12 +100,6 @@ Nesse caso, o Q-learning chegou ao ótimo e o runbook perdeu um minuto por errar
 1. Um ambiente que não é um jogo tradicional vale, desde que use as técnicas da disciplina? Ou é melhor embalar como um jogo (por exemplo, um jogo de gerenciamento)?
 2. A comparação entre árvore de comportamento, A* e Q-learning é profunda o bastante para um projeto final, ou ele espera outra técnica (MCTS, algoritmo genético)?
 
-### Pontos em aberto
-
-- **Pistas do lado do gateway:** falta definir o que separa "API caiu" de "deploy ruim" (por exemplo, uma flag de deploy recente, ou o tipo de erro: timeout/502 vindo de fora contra 500 do próprio gateway). Sem isso, o Q-learning não tem como diferenciar as duas causas.
-- **Tamanho do estado do Q-learning:** 6 componentes × 3 estados mais as pistas já dá centenas de estados. As pistas devem ser discretizadas em poucos valores (por exemplo, taxa de erro alta ou baixa).
-- **A\* determinístico:** o A* só funciona porque, com a semente fixa e a causa conhecida, o futuro é determinístico (inclusive o minuto em que a API volta).
-
 ### Planejamento original (4 semanas)
 
 Substituído pelo [PLANEJAMENTO.md](./PLANEJAMENTO.md), comprimido em 2 semanas.

@@ -51,7 +51,7 @@ Ordem de um passo
     1. aplica a ação; 2. passa 1 minuto (a API pode voltar); 3. se não há
     incidente, pode começar um; 4. calcula Gold desatualizado e a recompensa.
 
-Recompensa por passo (valores sugeridos, a confirmar pelo lado de Dados, decisão 6):
+Recompensa por passo (decisão 6):
     CUSTO_MINUTO_GOLD se o Gold está desatualizado neste minuto
   + CUSTO_ACAO[acao]
   + PENALIDADE_DADO_RUIM no minuto em que dado ruim chega no Gold

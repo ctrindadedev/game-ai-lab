@@ -23,7 +23,7 @@ Planejamento do projeto final descrito no [README](./README.md). A proposta prev
 | | **Q-learning**, reaproveitando `QLearningAgent`, `treinar` e `rodar_lote` de [`QLearningToyText/luisa/agente_luisa.py`](../QLearningToyText/luisa/agente_luisa.py) |
 | | Discretização da observação (wrapper que transforma o painel em um estado inteiro) |
 | | Pipeline de experimentos e métricas: rodar milhares de episódios por política e semente, salvar em CSV/Parquet, gráficos e linha do tempo dos incidentes |
-| **Juntos** | Contrato do ambiente, revisão cruzada dos PRs, relatório e apresentação |
+| **Juntos** | Contrato do ambiente, revisão cruzada dos PRs, relatório e vídeo |
 
 ### Cronograma
 
@@ -48,7 +48,7 @@ Planejamento do projeto final descrito no [README](./README.md). A proposta prev
 | D10 (qua 09/12) | Testes, limpeza, script de demonstração | Experimentos finais (N sementes × M episódios) | |
 | D11 (qui 10/12) | Revisão do código de Dados | Gráficos e linha do tempo por incidente | **M3** (code freeze) |
 | D12 (sex 11/12) | **Juntos:** relatório (LaTeX, como as atividades anteriores) | **Juntos:** relatório | |
-| D13 (sáb 12/12) | **Juntos:** slides e ensaio da apresentação | **Juntos:** slides e ensaio | |
+| D13 (sáb 12/12) | **Juntos:** roteiro e gravação do vídeo (máx. 10 min) | **Juntos:** roteiro e gravação do vídeo | |
 | D14 (dom 13/12) | Folga para imprevistos | Folga para imprevistos | |
 | Entrega (seg 14/12) | | | **Entrega** |
 
@@ -66,17 +66,16 @@ Planejamento do projeto final descrito no [README](./README.md). A proposta prev
 | 10 | Estrutura do código | Pacote `incidentsim/` (`env.py`, `politicas/`) + notebook só para análise |
 | 11 | Fluxo de git | Branch por funcionalidade + PR revisado pelo outro em até 1 dia |
 
-**Pendentes**
+**Tomadas (06/12)**
 
-| # | Decisão | Dono | Prazo |
-|---|---------|------|-------|
-| 6 | Valores da recompensa (no `env.py` estão os sugeridos: -1/min, -0,5 por ação, -50 por dado ruim) | Dados | D3 |
-| 7 | Discretização das pistas e tamanho da Q-table | Dados | D5 |
-| 8 | Modelagem do A\* (nó e heurística) | Software | D7 |
-| 9 | Protocolo experimental (sementes e episódios, treino × avaliação) | Dados | D7 |
-| 12 | Data e formato da entrega | Juntos | D3 |
-| 13 | Respostas do professor às perguntas da proposta | Juntos | D3 |
-| 14 | O que cortar se atrasar | Juntos | D9 |
+| # | Decisão | O que ficou |
+|---|---------|-------------|
+| 6 | Valores da recompensa | -1 por minuto de Gold desatualizado, -0,5 por ação (esperar é grátis), -50 por dado ruim no Gold |
+| 7 | Discretização e Q-table | Todos os campos do painel já são discretos: o wrapper só codifica o `Dict` num inteiro (raízes tiradas do `observation_space`). 3⁵·3·2·2 = 2916 estados × 5 ações. `erro_gateway` e `lote_em_quarentena` ficam, senão o estado perde a propriedade de Markov. Reaproveita o `QLearningAgent`; o laço de treino é novo e continua usando a estimativa do próximo estado quando o episódio acaba por tempo (`truncated`) |
+| 8 | Modelagem do A\* | Nó = `Estado` interno (chave do conjunto fechado = tupla dos campos). Vizinhos = as 5 ações via `clonar()` + `step`. Custo = −recompensa. Uma busca por incidente, do início até `incidente is None` (ou o fim do episódio); entre incidentes, espera. Heurística: minutos que faltam para a API voltar em API_CAIU; nos outros, ações de conserto restantes × 0,5. Validação: custo do A\* igual ao da busca de custo uniforme (h = 0) em muitas sementes, e comparação de nós expandidos |
+| 9 | Protocolo experimental | Treino do Q-learning: 5 sementes do agente × 5000 episódios, teste guloso a cada 25. Avaliação: bloco de sementes separado do treino (ex.: 1000 episódios), o mesmo para as 4 políticas, com o env criado com os 4 incidentes. Relatar α, γ, ε, episódios, repetições, critério de parada, curva de recompensa média e tabela de média ± desvio padrão |
+| 12 | Formato da entrega | Relatório descritivo no modelo da 2ª unidade, com mais profundidade, e link para o código e as análises + link de um vídeo de até 10 min apresentando o trabalho. Os links precisam estar com acesso liberado |
+| 13 | Respostas do professor | Um ambiente que não é jogo vale: o importante é ser um ambiente simulado onde se possa treinar modelos. A comparação árvore de comportamento × A\* × Q-learning é profunda o bastante |
 
 ### Riscos
 
@@ -107,5 +106,6 @@ Planejamento do projeto final descrito no [README](./README.md). A proposta prev
 
 **Entrega (14/12)**
 - [ ] Relatório
-- [ ] Slides
+- [ ] Vídeo de até 10 min
+- [ ] Acesso liberado aos links (código, análises e vídeo)
 - [ ] Repositório limpo

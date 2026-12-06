@@ -95,11 +95,6 @@ Nesse caso, o Q-learning chegou ao ótimo e o runbook perdeu um minuto por errar
 | Comparação de técnicas de decisão | Árvore × busca ótima × aprendizado × aleatório | [TicTacToeAI](../TicTacToeAI) |
 | Ambiente com sorteio e semente fixa | Incidentes sorteados como os buracos do lago | [FrozenLake](../FrozenLake) |
 
-### Perguntas para o professor
-
-1. Um ambiente que não é um jogo tradicional vale, desde que use as técnicas da disciplina? Ou é melhor embalar como um jogo (por exemplo, um jogo de gerenciamento)?
-2. A comparação entre árvore de comportamento, A* e Q-learning é profunda o bastante para um projeto final, ou ele espera outra técnica (MCTS, algoritmo genético)?
-
 ### Planejamento original (4 semanas)
 
 Substituído pelo [PLANEJAMENTO.md](./PLANEJAMENTO.md), comprimido em 2 semanas.

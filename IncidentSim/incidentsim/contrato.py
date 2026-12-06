@@ -70,7 +70,7 @@ DURACAO_EPISODIO = 120          # minutos (decisão 4)
 PROB_INCIDENTE = 0.05           # chance por minuto com tudo ok
 VOLTA_API_MIN, VOLTA_API_MAX = 5, 10  # minutos até a API externa voltar sozinha
 
-# Decisão 6, dono: Dados. Valores sugeridos no planejamento.
+# Decisão 6 (06/12).
 CUSTO_MINUTO_GOLD = -1.0
 CUSTO_ACAO = {
     ESPERAR: 0.0,

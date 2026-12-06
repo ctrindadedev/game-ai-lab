@@ -3,7 +3,7 @@
 Por enquanto só existe uma regra provisória de Gold desatualizado. LOTE_RUIM e
 JOB_FALHOU ficam desligados por padrão no `IncidentSimEnv` até isto ser implementado.
 
-Regras que faltam (ver README e PLANEJAMENTO.md):
+Regras que faltam (especificadas em tests/test_dados.py):
     LOTE_RUIM   Silver degradado e erro de validação alto. Conserto: quarentena_lote
                 e depois reprocessar_lote. Reprocessar sem quarentena manda o dado
                 sujo para o Gold (aplicar_acao devolve True nesse minuto).

@@ -1,6 +1,13 @@
 import pytest
 
-from incidentsim.contrato import ESPERAR, ROLLBACK_GATEWAY, Incidente
+from incidentsim.contrato import (
+    ESPERAR,
+    QUARENTENA_LOTE,
+    REINICIAR_SILVER,
+    REPROCESSAR_LOTE,
+    ROLLBACK_GATEWAY,
+    Incidente,
+)
 from incidentsim.env import IncidentSimEnv
 from incidentsim.politicas.arvore import ArvoreComportamento
 from incidentsim.politicas.astar import AEstrela, a_star, heuristica_nula
@@ -76,3 +83,43 @@ def test_politica_empata_com_o_runbook_nos_incidentes_de_servico():
         runbook = rodar_episodio(IncidentSimEnv(), ArvoreComportamento(), seed=seed)
         assert sum(l["recompensa"] for l in astar) == pytest.approx(
             sum(l["recompensa"] for l in runbook))
+
+
+pendente_dados = pytest.mark.xfail(raises=NotImplementedError, strict=True,
+                                   reason="incidentes de dados ainda não implementados em dados.py")
+
+
+def env_de_dados(incidente, seed=0):
+    env = IncidentSimEnv(incidentes=tuple(Incidente), prob_incidente=0.0)
+    env.reset(seed=seed, options={"incidente": incidente})
+    return env
+
+
+@pendente_dados
+def test_lote_ruim_quarentena_e_reprocessa():
+    resultado = a_star(env_de_dados(Incidente.LOTE_RUIM))
+    assert resultado.acoes == [QUARENTENA_LOTE, REPROCESSAR_LOTE]
+
+
+@pendente_dados
+def test_job_falhou_reinicia():
+    assert a_star(env_de_dados(Incidente.JOB_FALHOU)).acoes == [REINICIAR_SILVER]
+
+
+@pendente_dados
+def test_heuristica_poupa_nos_no_lote_ruim():
+    env = env_de_dados(Incidente.LOTE_RUIM)
+    com_h, sem_h = a_star(env), a_star(env, heuristica_nula)
+    assert com_h.custo == pytest.approx(sem_h.custo)
+    assert com_h.expandidos < sem_h.expandidos
+
+
+@pendente_dados
+def test_astar_ganha_do_runbook_com_os_quatro_incidentes():
+    for seed in range(20):
+        env = IncidentSimEnv(incidentes=tuple(Incidente))
+        astar = rodar_episodio(env, AEstrela(env), seed=seed)
+        runbook = rodar_episodio(IncidentSimEnv(incidentes=tuple(Incidente)),
+                                 ArvoreComportamento(), seed=seed)
+        assert sum(l["recompensa"] for l in astar) >= sum(l["recompensa"] for l in runbook)
+

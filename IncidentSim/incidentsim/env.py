@@ -1,10 +1,5 @@
 """IncidentSimEnv, o ambiente do agente de plantão.
 
-Contrato combinado no alinhamento de 05/12 (ver PLANEJAMENTO.md, decisões 1
-a 5). As constantes ficam em `incidentsim/contrato.py` e são reexportadas
-aqui. O núcleo (relógio, sorteio, recompensa) fica neste arquivo; as regras de
-cada lado ficam em `servicos.py` (Software) e `dados.py` (Dados).
-
 Cadeia simulada (cada passo do ambiente é 1 minuto):
 
     API externa -> gateway -> ingestão -> Bronze -> Silver -> Gold
@@ -85,7 +80,6 @@ from incidentsim import dados, servicos
 from incidentsim.contrato import *  # noqa: F401,F403  (reexporta o contrato)
 from incidentsim.contrato import (
     ACOES,
-    ACOES_DADOS,
     COMPONENTES_OBSERVAVEIS,
     CUSTO_ACAO,
     CUSTO_MINUTO_GOLD,
@@ -93,7 +87,6 @@ from incidentsim.contrato import (
     DURACAO_EPISODIO,
     ERRO_NENHUM,
     GOLD,
-    INCIDENTES_DADOS,
     INCIDENTES_SERVICO,
     NOMES_ERRO_GATEWAY,
     NOMES_STATUS,
@@ -105,7 +98,17 @@ from incidentsim.contrato import (
     BAIXO,
     Estado,
     Incidente,
+    Lado,
 )
+
+LADOS: tuple[Lado, ...] = (servicos, dados)
+
+
+def lado_do_incidente(incidente: Incidente) -> Lado:
+    for lado in LADOS:
+        if incidente in lado.INCIDENTES_DO_LADO:
+            return lado
+    raise ValueError(f"nenhum lado trata {incidente!r}")
 
 
 class IncidentSimEnv(gym.Env):
@@ -136,9 +139,6 @@ class IncidentSimEnv(gym.Env):
         })
         self.estado = Estado()
 
-    # ------------------------------------------------------------------
-    # API do Gymnasium
-    # ------------------------------------------------------------------
 
     def reset(self, *, seed: Optional[int] = None, options: Optional[dict] = None
               ) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -165,25 +165,20 @@ class IncidentSimEnv(gym.Env):
         if e.minuto >= self.duracao:
             raise RuntimeError("episódio acabou, chame reset()")
 
-        # 1. ação
-        if acao in ACOES_DADOS:
-            dado_ruim = dados.aplicar_acao(e, acao)
-        else:
-            servicos.aplicar_acao(e, acao)
-            dado_ruim = False
+        dado_ruim = False
+        for lado in LADOS:
+            if acao in lado.ACOES_DO_LADO:
+                dado_ruim = lado.aplicar_acao(e, acao) or dado_ruim
 
-        # 2. passa 1 minuto
-        servicos.avancar(e)
-        dado_ruim = dados.avancar(e) or dado_ruim
+        for lado in LADOS:
+            dado_ruim = lado.avancar(e) or dado_ruim
 
-        # 3. talvez comece um incidente (o sorteio é indexado pelos minutos saudáveis)
         if e.incidente is None:
             k = e.minutos_ok
             e.minutos_ok += 1
             if self._sorteio_u[k] < self.prob_incidente:
                 self._iniciar(self.incidentes[self._sorteio_tipo[k]], self._sorteio_volta[k])
 
-        # 4. Gold e recompensa
         self._atualizar_gold()
         custo = CUSTO_ACAO[acao]
         recompensa = (custo
@@ -212,15 +207,9 @@ class IncidentSimEnv(gym.Env):
         """
         return copy.deepcopy(self)
 
-    # ------------------------------------------------------------------
-    # Internos
-    # ------------------------------------------------------------------
 
-    def _iniciar(self, incidente: Incidente, volta_api: int) -> None:
-        if incidente in INCIDENTES_DADOS:
-            dados.iniciar(self.estado, incidente)
-        else:
-            servicos.iniciar(self.estado, incidente, int(volta_api))
+    def _iniciar(self, incidente: Incidente, duracao: int) -> None:
+        lado_do_incidente(incidente).iniciar(self.estado, incidente, int(duracao))
 
     def _atualizar_gold(self) -> None:
         e = self.estado
@@ -248,7 +237,7 @@ class IncidentSimEnv(gym.Env):
 
 
 def obs_vazia() -> dict[str, Any]:
-    """Painel com tudo ok, útil para stubs e testes antes da integração."""
+    """Painel com tudo ok."""
     return {
         "status": np.zeros(len(COMPONENTES_OBSERVAVEIS), dtype=np.int64),
         "erro_gateway": ERRO_NENHUM,

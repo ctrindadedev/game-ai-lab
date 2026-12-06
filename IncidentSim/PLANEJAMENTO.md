@@ -7,7 +7,7 @@ Planejamento do projeto final descrito no [README](./README.md). A proposta prev
 
 **Prazo:** de 30/11 a 14/12/2026.
 
-**Regra de ouro:** o *contrato* do ambiente (observação, ações, recompensa e fim de episódio) é fechado juntos e fica em [`incidentsim/env.py`](./incidentsim/env.py). Depois disso, cada um trabalha em paralelo sem depender do outro até a integração.
+**Regra de ouro:** o *contrato* do ambiente (observação, ações, recompensa e fim de episódio) é fechado juntos e fica em [`incidentsim/contrato.py`](./incidentsim/contrato.py): constantes, recompensa, o `Estado` e o `Lado`, que diz o que o núcleo espera de `servicos.py` e de `dados.py`. A explicação completa está na docstring de [`incidentsim/env.py`](./incidentsim/env.py). Depois disso, cada um trabalha em paralelo no seu lado sem depender do outro até a integração.
 
 ### Divisão de responsabilidades
 

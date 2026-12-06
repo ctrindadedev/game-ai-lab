@@ -7,7 +7,7 @@
 
 ### Sobre o projeto
 
-Proposta de projeto final de [DIM0126 - Inteligência Artificial para Jogos I](../README.md), feito em dupla. **Situação: em desenvolvimento.** O contrato do ambiente está em [`incidentsim/env.py`](./incidentsim/env.py) e o cronograma e as decisões em [PLANEJAMENTO.md](./PLANEJAMENTO.md).
+Proposta de projeto final de [DIM0126 - Inteligência Artificial para Jogos I](../README.md), feito em dupla. **Situação: em desenvolvimento.** O contrato do ambiente está em [`incidentsim/contrato.py`](./incidentsim/contrato.py) (explicado na docstring de [`incidentsim/env.py`](./incidentsim/env.py)) e o cronograma e as decisões em [PLANEJAMENTO.md](./PLANEJAMENTO.md).
 
 A ideia é um agente "de plantão" para uma plataforma de dados simulada. O simulador sorteia falhas, o agente vê só os sintomas e precisa escolher a ação certa para recuperar o sistema com o menor prejuízo. O projeto compara três técnicas da disciplina nesse mesmo ambiente: árvore de comportamento, A* e Q-learning.
 

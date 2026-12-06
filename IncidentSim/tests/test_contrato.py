@@ -33,3 +33,23 @@ def test_clone_independente():
     env = IncidentSimEnv()
     clone = env.clonar()
     assert clone is not env
+
+
+def test_cada_incidente_e_cada_acao_tem_um_so_lado():
+    from incidentsim.env import ESPERAR, LADOS
+
+    for incidente in Incidente:
+        assert sum(incidente in lado.INCIDENTES_DO_LADO for lado in LADOS) == 1
+    for acao in ACOES:
+        donos = sum(acao in lado.ACOES_DO_LADO for lado in LADOS)
+        assert donos == (0 if acao == ESPERAR else 1)
+
+
+def test_lados_seguem_o_contrato():
+    from incidentsim.contrato import Lado
+    from incidentsim.env import LADOS
+
+    for lado in LADOS:
+        for nome in ("INCIDENTES_DO_LADO", "ACOES_DO_LADO", "iniciar", "aplicar_acao", "avancar"):
+            assert hasattr(lado, nome), f"{lado.__name__} não tem {nome}"
+    assert Lado.__annotations__.keys() >= {"INCIDENTES_DO_LADO", "ACOES_DO_LADO"}

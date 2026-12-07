@@ -226,6 +226,30 @@ caída linear. A diferença deve aparecer no lote ruim.
 A linha do tempo de um episódio, com a mesma semente para cada política, sai de
 \texttt{python -m incidentsim.demo --seed 7}.
 
+\subsection{Painel de observabilidade}
+
+Para acompanhar os episódios como um time de plantão acompanha a produção, o simulador também tem um painel no
+Grafana. Um exportador (\texttt{incidentsim/exportador.py}) roda as políticas lado a lado, na mesma semente, e publica
+a cada minuto simulado as métricas no formato do Prometheus: o status de cada componente, a causa real do incidente, as
+pistas do painel (erro no gateway e validação), a ação escolhida, a recompensa acumulada e quantas vezes dado ruim
+chegou no Gold. O Prometheus coleta essas métricas a cada segundo e o Grafana as desenha. Tudo sobe com um
+\texttt{docker compose up} na pasta \texttt{observabilidade}.
+
+O painel junta numa só tela o que o agente vê e o que ele não vê. A linha da causa real fica logo acima da linha das
+pistas e da ação, então dá para conferir minuto a minuto se a política leu a pista certa. Na
+Figura~\ref{fig:painel}, a política aleatória troca de ação quase todo minuto, inclusive com tudo ok, e um deploy ruim
+fica vários minutos sem rollback. No gráfico de cima, as curvas da árvore e do A* ficam sobrepostas e perto de zero,
+enquanto a da aleatória desce a cada episódio.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{painel.jpg}
+  \caption{O painel no Grafana com os incidentes de serviço ligados (semente 8, minuto 34; o gráfico de cima cobre
+    também os episódios anteriores). Abaixo, as faixas da política aleatória: status dos componentes, causa real, ação
+    do agente e pistas do painel. As faixas das outras políticas vêm logo abaixo, no mesmo formato.}
+  \label{fig:painel}
+\end{figure}
+
 \section{Resultados}
 
 \pendente{experimentos finais com os quatro incidentes.}

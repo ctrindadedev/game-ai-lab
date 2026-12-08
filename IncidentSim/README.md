@@ -99,8 +99,10 @@ incidentsim/
   dados.py         ingestão, Bronze, Silver e Gold
   rodar.py         roda um episódio e devolve uma linha por minuto
   demo.py          linha do tempo de um episódio para cada política
+  exportador.py    métricas das políticas para o Prometheus
   politicas/       aleatória, árvore de comportamento e A*
 tests/
+observabilidade/   docker-compose com o exportador, Prometheus e Grafana
 ```
 
 ### Como rodar
@@ -127,3 +129,23 @@ aleatoria       -80.0          6        30       -50.0         0
 arvore          -31.5          8        29        -2.5         0
 astar           -31.5          8        29        -2.5         0
 ```
+
+### Painel no Grafana
+
+As políticas jogam lado a lado, na mesma semente, e o Grafana mostra o episódio acontecendo: o status de cada
+componente, a causa real (que o agente não vê), as pistas do painel, a ação escolhida e a recompensa acumulada.
+
+```bash
+cd IncidentSim/observabilidade
+docker compose up -d --build
+```
+
+O painel abre em http://localhost:3000 (sem login para ver; para editar, `admin`/`admin`). Cada minuto simulado
+dura 1 segundo; para mudar a velocidade ou a semente inicial:
+
+```bash
+SEGUNDOS_POR_MINUTO=0.5 SEED=42 docker compose up -d --build
+```
+
+![Painel do IncidentSim no Grafana](./observabilidade/painel.jpg)
+

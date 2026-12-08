@@ -27,7 +27,8 @@ Incidentes (a causa real nunca aparece na observação)
                   sem quarentena manda o dado sujo para o Gold
     JOB_FALHOU    sintoma: Silver degradado, erro de validação baixo.
                   Conserto: reiniciar_silver
-    Os dois de dados ficam desligados por padrão até `dados.py` ser implementado.
+    Os dois de dados ficam desligados por padrão; use
+    `incidentes=tuple(Incidente)` para ligar os quatro.
 
 Observação (o "painel de observabilidade"), um dict com:
     "status"            MultiDiscrete([3] * 5): OK, DEGRADADO ou FORA para cada

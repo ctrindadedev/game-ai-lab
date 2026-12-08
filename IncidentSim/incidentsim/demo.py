@@ -17,11 +17,13 @@ from incidentsim.politicas import Politica
 from incidentsim.politicas.aleatoria import Aleatoria
 from incidentsim.politicas.arvore import ArvoreComportamento
 from incidentsim.politicas.astar import AEstrela
+from incidentsim.politicas.qlearning import QLearning
 
 POLITICAS: dict[str, Callable[[IncidentSimEnv, int], Politica]] = {
     "aleatoria": lambda env, seed: Aleatoria(seed=seed),
     "arvore": lambda env, seed: ArvoreComportamento(),
     "astar": lambda env, seed: AEstrela(env),
+    "qlearning": lambda env, seed: QLearning(),
 }
 
 

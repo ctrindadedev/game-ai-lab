@@ -1,0 +1,276 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[brazil]{babel}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage{fancyvrb}
+\usepackage[hidelinks]{hyperref}
+
+\setlist{nosep, leftmargin=*}
+\setlength{\parskip}{0.4em}
+\setlength{\parindent}{0pt}
+\captionsetup{font=small, labelfont=bf}
+\graphicspath{{figuras/}}
+
+\newcommand{\pendente}[1]{\textcolor{red!70!black}{\textbf{[pendente:} #1\textbf{]}}}
+
+\title{\textbf{IncidentSim: um agente de plantão para uma plataforma de dados simulada}\\[0.3em]
+  \large Relatório do projeto final}
+\author{Luisa Ferreira \quad Caio Trindade\\
+  \small Inteligência Artificial para Jogos I --- Projeto da 3ª unidade}
+\date{Dezembro de 2026}
+
+\begin{document}
+\maketitle
+
+\textbf{Código e análises:} {\small\url{https://github.com/ctrindadedev/game-ai-lab/tree/master/IncidentSim}}\\
+\textbf{Vídeo de apresentação:} \pendente{link do vídeo}
+
+Quem trabalha com backend ou engenharia de dados conhece o plantão: o sistema cai de madrugada, o painel de
+monitoramento mostra um sintoma, e é preciso descobrir a causa e agir rápido, sem piorar a situação. Este trabalho
+transforma esse problema num ambiente simulado no padrão do Gymnasium, como o Lago Congelado usado em aula, e compara
+nele três técnicas da disciplina:
+
+\begin{itemize}
+  \item uma \textbf{árvore de comportamento} escrita à mão, que faz o papel do \emph{runbook} de um time de plantão;
+  \item o \textbf{Q-learning}, que aprende só a partir do painel e das recompensas;
+  \item o \textbf{A*}, que conhece a causa real de cada incidente e encontra a recuperação ótima. Ele não é uma política
+    realizável, e sim o gabarito: o menor prejuízo possível com informação perfeita.
+\end{itemize}
+
+A pergunta do trabalho é: \textbf{o runbook escrito à mão e o agente que aprende chegam perto da recuperação ótima?}
+Uma política aleatória serve de base de comparação.
+
+\section{Ambiente}
+
+\subsection*{A plataforma simulada}
+
+A plataforma é uma cadeia de seis componentes:
+\[
+\text{API externa} \to \text{gateway} \to \text{ingestão} \to \text{Bronze} \to \text{Silver} \to \text{Gold}
+\]
+A API externa é o sistema de outra empresa, de onde vêm os dados. O gateway recebe esses dados, a ingestão os guarda, e
+as camadas Bronze, Silver e Gold vão do dado bruto ao dado pronto para relatórios. Cada componente está \emph{ok},
+\emph{degradado} ou \emph{fora}. Nada roda de verdade: é uma simulação discreta em que cada passo é um minuto.
+
+Um episódio dura 120 minutos. A cada minuto em que está tudo ok, há 5\% de chance de começar um incidente, e só um
+acontece por vez. Como os buracos do Lago Congelado, os incidentes são sorteados a partir de uma semente. O sorteio é
+feito de uma vez no \texttt{reset} e indexado pelos minutos saudáveis, e não pelo relógio. Assim, toda política com a
+mesma semente enfrenta a mesma sequência de incidentes, com os mesmos intervalos entre eles, e a comparação é justa.
+
+\subsection*{Incidentes}
+
+\begin{table}[H]
+  \centering\small
+  \begin{tabularx}{\linewidth}{lllX}
+    \toprule
+    Incidente & Sintoma & Pista & Conserto certo \\
+    \midrule
+    API externa caiu & Gateway fora & Erro 502/timeout & Esperar: a API volta sozinha em 5 a 10 minutos \\
+    Deploy ruim no gateway & Gateway fora & Erro 500 & Rollback do gateway \\
+    Lote ruim na ingestão & Silver degradado & Validação alta & Quarentena do lote e depois reprocessar.
+      Reprocessar antes manda o dado sujo para o Gold \\
+    Job do Silver falhou & Silver degradado & Validação baixa & Reiniciar o Silver \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Os quatro incidentes. Cada sintoma tem duas causas possíveis, com consertos diferentes.}
+  \label{tab:incidentes}
+\end{table}
+
+\subsection*{Espaço de observação, ações e recompensa}
+
+\begin{itemize}
+  \item \textbf{Observação (o painel):} um dicionário com o status dos cinco componentes visíveis (a API externa é de
+    outra empresa e não aparece), o tipo de erro no gateway (nenhum, 502 ou 500), a taxa de erros de validação (baixa ou
+    alta) e se há lote em quarentena. São $3^5 \cdot 3 \cdot 2 \cdot 2 = 2916$ painéis possíveis.
+  \item \textbf{Ações:} 5, cada uma já com o seu alvo: \texttt{esperar}, \texttt{rollback\_gateway},
+    \texttt{reiniciar\_silver}, \texttt{quarentena\_lote} e \texttt{reprocessar\_lote}.
+  \item \textbf{Recompensa por minuto:} $-1$ se o Gold está desatualizado, $-0{,}5$ por ação (esperar é grátis) e $-50$
+    no minuto em que dado ruim chega no Gold. É um reforço imediato que pune o tempo até a recuperação.
+  \item \textbf{Fim do episódio:} só por tempo. \texttt{terminated} é sempre falso e \texttt{truncated} vira verdadeiro
+    no minuto 120.
+\end{itemize}
+
+\subsection*{Dificuldades e desafios}
+
+O principal desafio é a \textbf{observação parcial}. O agente vê o sintoma, não a causa, e cada sintoma tem duas causas
+com consertos diferentes. Agir pelo sintoma sem olhar a pista custa caro: fazer rollback com a API externa fora não
+adianta nada, e reprocessar um lote sujo antes da quarentena gera a maior penalidade do ambiente. A pista certa existe
+no painel, mas a política precisa usá-la.
+
+A segunda dificuldade é que a causa \emph{API caiu} não tem ação que acelere a recuperação: o melhor é esperar, e
+qualquer ação só aumenta o custo. Uma política que ``faz alguma coisa'' sempre que algo está quebrado perde para uma
+que sabe esperar.
+
+Por fim, para o Q-learning o painel precisa conservar a propriedade de Markov (slide 3.5): o campo de quarentena, por
+exemplo, é o que diz que o próximo passo do lote ruim é reprocessar. Sem ele, o mesmo painel pediria ações diferentes
+em momentos diferentes do incidente.
+
+\section{Metodologia experimental}
+
+\subsection{Configuração dos experimentos}
+
+\subsubsection*{Implementação do ambiente}
+
+O ambiente (\texttt{incidentsim/env.py}) segue a interface do Gymnasium (\texttt{reset}, \texttt{step}, espaços de
+observação e de ação). As regras de cada parte da plataforma ficam em módulos separados, \texttt{servicos.py} (API
+externa, gateway e deploy) e \texttt{dados.py} (ingestão e camadas), que seguem o mesmo contrato: começar um incidente,
+aplicar uma ação e avançar um minuto. O núcleo só chama esses ganchos e calcula a recompensa. O ambiente também pode
+ser copiado com o sorteio inteiro (\texttt{clonar}), o que o A* usa para simular o futuro.
+
+\subsubsection*{Árvore de comportamento (o runbook)}
+
+A árvore usa os nós do slide 3.1: folhas de ação e de condição, que dependem do domínio, e composições de sequência
+(todas as filhas precisam ter sucesso) e de seleção (basta uma). A cada minuto a árvore é percorrida uma vez a partir
+da raiz; a folha de ação que roda escolhe a ação do minuto. A única memória é um \emph{blackboard} que guarda se o
+Silver já foi reiniciado no incidente atual.
+
+\begin{figure}[H]
+  \centering\small
+\begin{BVerbatim}
+[Seleção] Plantão
+    [Sequência] Gateway fora
+        [Condição] Gateway fora?
+        [Seleção] Diagnosticar gateway
+            [Sequência] Deploy ruim: Erro 500? -> Rollback do gateway
+            [Ação] Esperar a API externa voltar
+    [Sequência] Silver degradado
+        [Condição] Silver degradado?
+        [Seleção] Diagnosticar Silver
+            [Sequência] Lote em quarentena? -> Reprocessar o lote
+            [Sequência] Ainda não reiniciou o Silver? -> Reiniciar o Silver
+            [Sequência] Erro de validação alto? -> Pôr o lote em quarentena
+            [Ação] Esperar o Silver voltar
+    [Ação] Tudo ok: esperar
+\end{BVerbatim}
+  \caption{O runbook, condensado a partir da saída de \texttt{desenhar()} em \texttt{politicas/arvore.py}.}
+  \label{fig:arvore}
+\end{figure}
+
+O runbook imita o que um time de backend costuma escrever. No gateway ele usa a pista: erro 500 é do próprio gateway e
+pede rollback; erro 502 vem de fora e pede espera. No Silver ele manda \textbf{reiniciar primeiro}, o conserto mais
+comum, e só olha a validação se o reinício não resolver. Essa escolha é de propósito: no job falhou ela acerta de
+primeira, mas no lote ruim custa um minuto e uma ação a mais. O runbook nunca reprocessa sem quarentena, então nunca
+manda dado ruim para o Gold.
+
+\subsubsection*{A*}
+
+O A* segue o slide 3.2: expande sempre o nó de menor $f(n) = g(n) + h(n)$. A condição para usar busca, segundo o
+slide, é conseguir simular rápido o resultado de uma ação; aqui isso é a cópia do ambiente. A modelagem:
+
+\begin{itemize}
+  \item \textbf{Nó:} uma cópia do ambiente, com o estado interno completo, inclusive a causa real e o minuto em que a
+    API externa volta. Com a semente fixa e a causa conhecida, o futuro é determinístico.
+  \item \textbf{Vizinhos:} as 5 ações, cada uma aplicada com \texttt{step} numa cópia. \textbf{Custo:} o oposto da
+    recompensa do passo, que nunca é negativo.
+  \item \textbf{Estados repetidos:} a chave do conjunto fechado são os campos do estado sem o relógio. Fazer rollback
+    com a API fora leva ao mesmo estado que esperar, só que mais caro, e é descartado.
+  \item \textbf{Objetivo:} uma busca por incidente, do minuto em que ele começa até ser resolvido (ou até o fim do
+    episódio). Entre incidentes, a política do A* espera. Uma busca única para o episódio inteiro poderia ``ganhar''
+    atrasando um conserto para empurrar o incidente seguinte para depois do minuto 120, o que não é recuperação.
+  \item \textbf{Heurística:} com a causa conhecida, um limite inferior do custo que falta. Na API caída, os minutos até
+    ela voltar, menos o minuto em que volta (que já não conta Gold desatualizado). Nos outros incidentes, o número de
+    ações de conserto que faltam vezes 0,5. A heurística nula ($h = 0$, busca de custo uniforme) serve de comparação.
+\end{itemize}
+
+\subsubsection*{Q-learning}
+
+\pendente{discretização do painel (decisão 7), hiperparâmetros e laço de treino.}
+
+\subsubsection*{Protocolo}
+
+\begin{itemize}
+  \item \textbf{Treino do Q-learning:} 5 sementes do agente, 5000 episódios cada, com teste guloso a cada 25 episódios,
+    como no relatório de Q-learning da 2ª unidade.
+  \item \textbf{Avaliação:} um bloco de sementes do ambiente separado do treino, o mesmo para as quatro políticas, com
+    os quatro incidentes ligados. \pendente{número de episódios de avaliação.}
+  \item \textbf{Critério de parada:} número fixo de episódios.
+  \item \textbf{Ferramentas:} Python, Gymnasium, NumPy, pandas, Matplotlib e pytest.
+\end{itemize}
+
+\subsection{Procedimentos de execução e avaliação}
+
+Cada política joga os mesmos episódios. Por episódio e por incidente são medidos:
+
+\begin{itemize}
+  \item \textbf{recompensa total} do episódio;
+  \item \textbf{tempo até recuperar}, em minutos, de cada incidente;
+  \item \textbf{minutos de Gold desatualizado};
+  \item \textbf{dado ruim no Gold}, quantas vezes aconteceu;
+  \item \textbf{custo das ações}.
+\end{itemize}
+
+No A* também são medidos os nós expandidos e gerados e o tempo de cada busca, com a heurística da causa e com $h = 0$.
+
+\textbf{Validação.} O ambiente e as políticas têm testes automatizados (pytest). Entre eles: a mesma semente gera o
+mesmo episódio; o sorteio dos incidentes não depende da política; o runbook nunca reprocessa sem quarentena, em todos
+os 2916 painéis possíveis; e a heurística do A* é admissível, isto é, o custo encontrado com ela é igual ao da busca de
+custo uniforme em todos os incidentes testados.
+
+Com só os incidentes de serviço ligados, em 100 episódios, o A* resolveu 253 quedas da API (7,3 nós expandidos em
+média, 12 ms por busca) e 263 deploys ruins (1 nó expandido, 2 ms). Nesses dois incidentes o runbook já é ótimo: a
+recompensa média dele e a do A* são iguais ($-22{,}6 \pm 10{,}5$), contra $-76{,}7 \pm 11{,}3$ da política aleatória.
+A heurística ainda não poupa nós aqui: o problema é pequeno, e o descarte de estados repetidos já torna a busca da API
+caída linear. A diferença deve aparecer no lote ruim.
+
+A linha do tempo de um episódio, com a mesma semente para cada política, sai de
+\texttt{python -m incidentsim.demo --seed 7}.
+
+\subsection{Painel de observabilidade}
+
+Para acompanhar os episódios como um time de plantão acompanha a produção, o simulador também tem um painel no
+Grafana. Um exportador (\texttt{incidentsim/exportador.py}) roda as políticas lado a lado, na mesma semente, e publica
+a cada minuto simulado as métricas no formato do Prometheus: o status de cada componente, a causa real do incidente, as
+pistas do painel (erro no gateway e validação), a ação escolhida, a recompensa acumulada e quantas vezes dado ruim
+chegou no Gold. O Prometheus coleta essas métricas a cada segundo e o Grafana as desenha. Tudo sobe com um
+\texttt{docker compose up} na pasta \texttt{observabilidade}.
+
+O painel junta numa só tela o que o agente vê e o que ele não vê. A linha da causa real fica logo acima da linha das
+pistas e da ação, então dá para conferir minuto a minuto se a política leu a pista certa. Na
+Figura~\ref{fig:painel}, a política aleatória troca de ação quase todo minuto, inclusive com tudo ok, e um deploy ruim
+fica vários minutos sem rollback. No gráfico de cima, as curvas da árvore e do A* ficam sobrepostas e perto de zero,
+enquanto a da aleatória desce a cada episódio.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{painel.jpg}
+  \caption{O painel no Grafana com os incidentes de serviço ligados (semente 8, minuto 34; o gráfico de cima cobre
+    também os episódios anteriores). Abaixo, as faixas da política aleatória: status dos componentes, causa real, ação
+    do agente e pistas do painel. As faixas das outras políticas vêm logo abaixo, no mesmo formato.}
+  \label{fig:painel}
+\end{figure}
+
+\section{Resultados}
+
+\pendente{experimentos finais com os quatro incidentes.}
+
+\begin{itemize}
+  \item \pendente{tabela comparativa: média e desvio padrão da recompensa e das métricas por política.}
+  \item \pendente{curva de recompensa média por episódio do Q-learning.}
+  \item \pendente{A*: nós expandidos com a heurística da causa e com $h = 0$, por tipo de incidente.}
+  \item \pendente{linha do tempo de um lote ruim para cada política.}
+\end{itemize}
+
+\subsection*{Análise qualitativa}
+
+\pendente{comportamentos observados.}
+
+\section{Discussão}
+
+\pendente{hipóteses confirmadas, comportamento frente à teoria, limitações e melhorias.}
+
+\section{Conclusões}
+
+\pendente{principais observações e próximos passos.}
+
+\end{document}

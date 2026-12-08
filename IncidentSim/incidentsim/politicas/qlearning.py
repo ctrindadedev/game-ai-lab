@@ -49,7 +49,7 @@ class Config:
     epsilon_final: float = 0.05
     episodios: int = 5000
     freq_teste: int = 25
-    alpha_modo: str = "const"      # "const", "visitas" ou "episodio"
+    alpha_modo: str = "episodio"   # "const", "visitas" ou "episodio" (const deixa 3 de 10 agentes errados)
     omega: float = 1.0             # "visitas": α = max(alpha_min, 1 / (1 + N(s,a))^omega)
     alpha_min: float = 0.0
     alpha_final: float = 0.01      # "episodio": α cai linearmente de alpha até alpha_final

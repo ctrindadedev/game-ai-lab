@@ -3,4 +3,5 @@ numpy
 pandas
 matplotlib
 pytest
+prometheus_client
 jupyter

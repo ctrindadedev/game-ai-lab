@@ -7,7 +7,7 @@
 
 ### Sobre o projeto
 
-Proposta de projeto final de [DIM0126 - Inteligência Artificial para Jogos I](../README.md), feito em dupla. **Situação: em desenvolvimento.** O contrato do ambiente está em [`incidentsim/contrato.py`](./incidentsim/contrato.py) (explicado na docstring de [`incidentsim/env.py`](./incidentsim/env.py)) e o cronograma e as decisões em [PLANEJAMENTO.md](./PLANEJAMENTO.md).
+Projeto final de [DIM0126 - Inteligência Artificial para Jogos I](../README.md), feito em dupla. O cronograma e as decisões estão no [PLANEJAMENTO.md](./PLANEJAMENTO.md).
 
 A ideia é um agente "de plantão" para uma plataforma de dados simulada. O simulador sorteia falhas, o agente vê só os sintomas e precisa escolher a ação certa para recuperar o sistema com o menor prejuízo. O projeto compara três técnicas da disciplina nesse mesmo ambiente: árvore de comportamento, A* e Q-learning.
 
@@ -30,34 +30,36 @@ Não existe sistema de verdade rodando, é tudo simulado. Funciona como os burac
 
 ### Incidentes
 
-| Incidente | Sintoma que o agente vê | Conserto certo |
-|-----------|-------------------------|----------------|
-| API externa caiu | Gateway fora | **Esperar**: ela volta sozinha em 5–10 min |
-| Deploy ruim no gateway | Gateway fora | **Rollback** |
-| Lote ruim na ingestão (nulos, placeholders) | Silver degradado | **Quarentena** e depois **reprocessar**. Se reprocessar antes, o dado sujo chega no Gold |
-| Job do Silver falhou | Silver degradado | **Reiniciar** |
+| Incidente | Sintoma que o agente vê | Pista | Conserto certo |
+|-----------|-------------------------|-------|----------------|
+| API externa caiu | Gateway fora | Erro 502/timeout | **Esperar**: ela volta sozinha em 5–10 min |
+| Deploy ruim no gateway | Gateway fora | Erro 500 | **Rollback** |
+| Lote ruim na ingestão (nulos, placeholders) | Silver degradado | Erro de validação alto | **Quarentena** e depois **reprocessar**. Se reprocessar antes, o dado sujo chega no Gold |
+| Job do Silver falhou | Silver degradado | Erro de validação baixo | **Reiniciar** |
 
 Enquanto algo está quebrado, o Gold fica desatualizado e o prejuízo sobe a cada minuto.
 
-**Observação parcial:** o agente vê o sintoma, não a causa. Cada sintoma tem duas causas possíveis com consertos diferentes, e o agente precisa deduzir qual é a certa pelas pistas (por exemplo, uma taxa alta de erros de validação indica lote ruim). A percepção do agente funciona como um painel de monitoramento (taxa de erro, latência, status).
+**Observação parcial:** o agente vê o sintoma, não a causa. Cada sintoma tem duas causas possíveis com consertos diferentes, e o agente precisa deduzir qual é a certa pelas pistas. A observação é um painel de monitoramento com o status de cada componente (exceto a API externa, que é de outra empresa), o tipo de erro no gateway, a taxa de erros de validação e se há lote em quarentena.
+
+Um episódio dura 120 minutos e pode ter vários incidentes, um de cada vez.
 
 ### Ações e recompensa
 
 Ações: **esperar**, **reiniciar**, **rollback**, **quarentena**, **reprocessar**. Cada uma já vem com o componente onde faz sentido (`rollback_gateway`, `reiniciar_silver`, `quarentena_lote`, `reprocessar_lote`).
 
-Recompensa:
-- cada minuto com o Gold desatualizado custa **-1**
-- cada ação tem um custo próprio
-- dado ruim chegar no Gold gera uma **penalidade grande**
+Recompensa por minuto:
+- Gold desatualizado: **-1**
+- cada ação: **-0,5** (esperar é grátis)
+- dado ruim chegar no Gold: **-50**
 
 ### Políticas comparadas
 
-| Política | Papel |
-|----------|-------|
-| Aleatória | Base de comparação, o pior caso |
-| Árvore de comportamento | O "runbook" escrito à mão, como o que um time de backend escreve para quando o sistema cai |
-| Q-learning | O agente aprende sozinho, a partir dos sintomas e das pistas |
-| A* | O gabarito: conhece a causa real e busca a sequência ótima de ações no espaço de estados. Não é uma política realizável, e sim um limite inferior de prejuízo com informação perfeita |
+| Política | Papel | Código |
+|----------|-------|--------|
+| Aleatória | Base de comparação, o pior caso | [`politicas/aleatoria.py`](./incidentsim/politicas/aleatoria.py) |
+| Árvore de comportamento | O "runbook" escrito à mão, como o que um time de backend escreve para quando o sistema cai | [`politicas/arvore.py`](./incidentsim/politicas/arvore.py) |
+| Q-learning | O agente aprende sozinho, a partir dos sintomas e das pistas | |
+| A* | O gabarito: conhece a causa real e busca a sequência ótima de ações, uma busca por incidente. Não é uma política realizável, e sim um limite inferior de prejuízo com informação perfeita | [`politicas/astar.py`](./incidentsim/politicas/astar.py) |
 
 **Pergunta do trabalho:** o runbook escrito à mão e o agente que aprende chegam perto da recuperação ótima?
 
@@ -87,28 +89,21 @@ Nesse caso, o Q-learning chegou ao ótimo e o runbook perdeu um minuto por errar
 | Comparação de técnicas de decisão | Árvore × busca ótima × aprendizado × aleatório | [TicTacToeAI](../TicTacToeAI) |
 | Ambiente com sorteio e semente fixa | Incidentes sorteados como os buracos do lago | [FrozenLake](../FrozenLake) |
 
-### Planejamento original (4 semanas)
+### Estrutura
 
-Substituído pelo [PLANEJAMENTO.md](./PLANEJAMENTO.md), comprimido em 2 semanas.
-
-1. Ambiente pronto, com a política aleatória rodando
-2. Árvore de comportamento e A*, com os primeiros resultados
-3. Q-learning e os experimentos (vários cenários e sementes)
-4. Relatório e apresentação, com uma linha do tempo de cada incidente mostrando o que cada política fez
-
-Divisão:
-- **Lado dos serviços** (API externa, gateway, deploy) e **árvore de comportamento**: integração com API externa, backend, CI/CD e observabilidade (Grafana, Prometheus, Loki)
-- **Lado dos dados** (ingestão, Bronze/Silver/Gold, lote ruim, job falhando) e **métricas e análise dos experimentos**
-- **Juntos:** A*, Q-learning e relatório
-
-O simulador deve ficar com umas 150 a 200 linhas de Python.
-
-**Extras, se sobrar tempo:** cache no gateway, incidentes que se propagam entre as camadas.
-
-### Alternativas consideradas
-
-1. Otimizador de ordem de joins em SQL com A*, algoritmo genético e MCTS
-2. Agente que "joga" contra uma API REST para achar bugs
+```
+incidentsim/
+  contrato.py      constantes, recompensa, Estado e o contrato Lado
+  env.py           IncidentSimEnv (Gymnasium): relógio, sorteio e recompensa
+  servicos.py      API externa, gateway e deploy
+  dados.py         ingestão, Bronze, Silver e Gold
+  rodar.py         roda um episódio e devolve uma linha por minuto
+  demo.py          linha do tempo de um episódio para cada política
+  exportador.py    métricas das políticas para o Prometheus
+  politicas/       aleatória, árvore de comportamento e A*
+tests/
+observabilidade/   docker-compose com o exportador, Prometheus e Grafana
+```
 
 ### Como rodar
 
@@ -118,3 +113,39 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 pytest
 ```
+
+Linha do tempo de um episódio, com a mesma semente para todas as políticas:
+
+```bash
+python -m incidentsim.demo --seed 7
+python -m incidentsim.demo --seed 7 --politica arvore --tudo
+```
+
+No fim aparece um resumo por política:
+
+```
+política   recompensa incidentes  min Gold custo ações dado ruim
+aleatoria       -80.0          6        30       -50.0         0
+arvore          -31.5          8        29        -2.5         0
+astar           -31.5          8        29        -2.5         0
+```
+
+### Painel no Grafana
+
+As políticas jogam lado a lado, na mesma semente, e o Grafana mostra o episódio acontecendo: o status de cada
+componente, a causa real (que o agente não vê), as pistas do painel, a ação escolhida e a recompensa acumulada.
+
+```bash
+cd IncidentSim/observabilidade
+docker compose up -d --build
+```
+
+O painel abre em http://localhost:3000 (sem login para ver; para editar, `admin`/`admin`). Cada minuto simulado
+dura 1 segundo; para mudar a velocidade ou a semente inicial:
+
+```bash
+SEGUNDOS_POR_MINUTO=0.5 SEED=42 docker compose up -d --build
+```
+
+![Painel do IncidentSim no Grafana](./observabilidade/painel.jpg)
+

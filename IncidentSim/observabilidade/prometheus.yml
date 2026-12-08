@@ -1,0 +1,7 @@
+global:
+  scrape_interval: 1s
+
+scrape_configs:
+  - job_name: incidentsim
+    static_configs:
+      - targets: ["exportador:8000"]

@@ -1,0 +1,21 @@
+{
+  "sementes_agente": 5,
+  "episodios_treino": 5000,
+  "freq_teste": 25,
+  "sementes_avaliacao": [
+    200000,
+    200999
+  ],
+  "cfg": {
+    "alpha": 0.1,
+    "gamma": 0.95,
+    "epsilon_inicial": 1.0,
+    "epsilon_final": 0.05,
+    "episodios": 5000,
+    "freq_teste": 25,
+    "alpha_modo": "episodio",
+    "omega": 1.0,
+    "alpha_min": 0.0,
+    "alpha_final": 0.01
+  }
+}

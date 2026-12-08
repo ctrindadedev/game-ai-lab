@@ -138,10 +138,6 @@ def test_desenho_tem_todas_as_acoes():
         assert trecho in texto
 
 
-pendente_dados = pytest.mark.xfail(raises=NotImplementedError, strict=True,
-                                   reason="incidentes de dados ainda não implementados em dados.py")
-
-
 def rodar_incidente_de_dados(incidente, seed=0, limite=30):
     env = IncidentSimEnv(incidentes=tuple(Incidente), prob_incidente=0.0)
     obs, info = env.reset(seed=seed, options={"incidente": incidente})
@@ -155,12 +151,10 @@ def rodar_incidente_de_dados(incidente, seed=0, limite=30):
     return acoes
 
 
-@pendente_dados
 def test_job_falhou_no_env():
     assert rodar_incidente_de_dados(Incidente.JOB_FALHOU) == [REINICIAR_SILVER]
 
 
-@pendente_dados
 def test_lote_ruim_no_env():
     assert rodar_incidente_de_dados(Incidente.LOTE_RUIM) == [
         REINICIAR_SILVER, QUARENTENA_LOTE, REPROCESSAR_LOTE]

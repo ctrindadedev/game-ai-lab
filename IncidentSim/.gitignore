@@ -1,0 +1,5 @@
+# Bronze e Silver se regeneram com `python -m incidentsim.experimentos` (~1,5 min).
+resultados/bronze/
+resultados/silver/
+# A raiz ignora *.csv; as tabelas Gold são pequenas e entram no repositório.
+!resultados/gold/*.csv

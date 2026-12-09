@@ -221,8 +221,9 @@ custo uniforme em todos os incidentes testados.
 Com só os incidentes de serviço ligados, em 100 episódios, o A* resolveu 253 quedas da API (7,3 nós expandidos em
 média, 12 ms por busca) e 263 deploys ruins (1 nó expandido, 2 ms). Nesses dois incidentes o runbook já é ótimo: a
 recompensa média dele e a do A* são iguais ($-22{,}6 \pm 10{,}5$), contra $-76{,}7 \pm 11{,}3$ da política aleatória.
-A heurística ainda não poupa nós aqui: o problema é pequeno, e o descarte de estados repetidos já torna a busca da API
-caída linear. A diferença deve aparecer no lote ruim.
+A heurística não poupa nós, e isso vale para os quatro incidentes: o relógio fica fora da chave do nó, então uma ação
+errada leva a um estado já visto com custo maior e é descartada. A busca de custo uniforme já segue um caminho só, e a
+heurística não tem o que podar.
 
 A linha do tempo de um episódio, com a mesma semente para cada política, sai de
 \texttt{python -m incidentsim.demo --seed 7}.

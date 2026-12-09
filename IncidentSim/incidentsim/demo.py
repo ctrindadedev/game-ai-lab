@@ -11,7 +11,7 @@ from __future__ import annotations
 import argparse
 from typing import Any, Callable
 
-from incidentsim.contrato import ACOES, COMPONENTES_OBSERVAVEIS, NOMES_ERRO_GATEWAY, NOMES_STATUS
+from incidentsim.contrato import ACOES, COMPONENTES_OBSERVAVEIS, NOMES_ERRO_GATEWAY, NOMES_STATUS, Incidente
 from incidentsim.env import IncidentSimEnv
 from incidentsim.politicas import Politica
 from incidentsim.politicas.aleatoria import Aleatoria
@@ -36,7 +36,7 @@ def painel(obs: dict[str, Any]) -> str:
 
 
 def rodar(nome: str, seed: int, tudo: bool = False) -> dict:
-    env = IncidentSimEnv()
+    env = IncidentSimEnv(incidentes=tuple(Incidente))
     politica = POLITICAS[nome](env, seed)
     obs, info = env.reset(seed=seed)
     politica.reset()

@@ -1,9 +1,4 @@
-"""Árvore de comportamento (o runbook).
-
-Os incidentes de serviço rodam de ponta a ponta no env. Os de dados ainda não
-existem no env (dados.py, lado de Dados), então por enquanto são testados com
-painéis montados à mão, que é tudo o que o runbook enxerga.
-"""
+"""Árvore de comportamento (o runbook)."""
 
 import itertools
 
@@ -81,9 +76,24 @@ def test_tudo_ok_espera():
 def test_job_falhou_reinicia_o_silver():
     arvore = ArvoreComportamento()
     assert arvore.agir(painel(silver=DEGRADADO)) == REINICIAR_SILVER
-    # Se o Silver demorar um minuto para voltar, não reinicia de novo.
-    assert arvore.agir(painel(silver=DEGRADADO)) == ESPERAR
     assert arvore.agir(painel()) == ESPERAR
+
+
+def test_silver_ainda_degradado_com_validacao_baixa_reinicia_de_novo():
+    arvore = ArvoreComportamento()
+    arvore.agir(painel(silver=DEGRADADO))
+    assert arvore.agir(painel(silver=DEGRADADO)) == REINICIAR_SILVER
+
+
+def test_job_falhou_logo_depois_de_outro_incidente_de_dados():
+    """Um incidente de dados termina e outro começa no mesmo minuto: o runbook
+    nunca vê o Silver ok, então a memória do reinício não é zerada."""
+    arvore = ArvoreComportamento()
+    sujo = dict(silver=DEGRADADO, erro_validacao=ALTO)
+    arvore.agir(painel(**sujo))
+    arvore.agir(painel(**sujo))
+    arvore.agir(painel(**sujo, quarentena=1))
+    assert arvore.agir(painel(silver=DEGRADADO)) == REINICIAR_SILVER
 
 
 def test_lote_ruim_reinicia_depois_quarentena_depois_reprocessa():

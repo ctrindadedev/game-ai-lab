@@ -101,8 +101,6 @@ def test_episodios_com_os_quatro_incidentes_rodam_ate_o_fim():
     assert {"LOTE_RUIM", "JOB_FALHOU"} <= vistos
 
 
-# Escolhas do lado de Dados que a especificação deixou em aberto.
-
 def test_reprocessar_sem_quarentena_resolve_o_incidente_mas_cobra_o_dado_ruim():
     env, _, _ = env_com(Incidente.LOTE_RUIM)
     obs, recompensa, _, _, info = env.step(REPROCESSAR_LOTE)

@@ -100,15 +100,14 @@ def test_job_falhou_reinicia():
     assert a_star(env_de_dados(Incidente.JOB_FALHOU)).acoes == [REINICIAR_SILVER]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "no LOTE_RUIM só existem 2 estados distintos (com e sem quarentena): esperar e "
-    "reiniciar voltam ao mesmo nó e são podados, então a busca de custo uniforme "
-    "também expande só 2 nós. Decidir: trocar por <= ou tirar o teste"))
-def test_heuristica_poupa_nos_no_lote_ruim():
-    env = env_de_dados(Incidente.LOTE_RUIM)
+@pytest.mark.parametrize("incidente", list(Incidente))
+def test_heuristica_nao_expande_mais_nos_que_a_busca_de_custo_uniforme(incidente):
+    """Também não expande menos: as ações erradas levam a estados já vistos, mais
+    caros, e são podadas, então a busca de custo uniforme já segue um caminho só."""
+    env = env_de_dados(incidente)
     com_h, sem_h = a_star(env), a_star(env, heuristica_nula)
     assert com_h.custo == pytest.approx(sem_h.custo)
-    assert com_h.expandidos < sem_h.expandidos
+    assert com_h.expandidos <= sem_h.expandidos
 
 
 def test_astar_ganha_do_runbook_com_os_quatro_incidentes():

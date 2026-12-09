@@ -53,7 +53,7 @@ def publicar(nome: str, env: IncidentSimEnv, acao: int | None, recompensa: float
 
 
 def rodar_episodio(nomes: list[str], seed: int, segundos_por_minuto: float) -> None:
-    envs = {nome: IncidentSimEnv() for nome in nomes}
+    envs = {nome: IncidentSimEnv(incidentes=tuple(Incidente)) for nome in nomes}
     politicas = {nome: POLITICAS[nome](envs[nome], seed) for nome in nomes}
     obs, total = {}, dict.fromkeys(nomes, 0.0)
     for nome in nomes:

@@ -290,16 +290,17 @@ chegou no Gold. O Prometheus coleta essas métricas a cada segundo e o Grafana a
 
 O painel junta numa só tela o que o agente vê e o que ele não vê. A linha da causa real fica logo acima da linha das
 pistas e da ação, então dá para conferir minuto a minuto se a política leu a pista certa. Na
-Figura~\ref{fig:painel}, a política aleatória troca de ação quase todo minuto, inclusive com tudo ok, e um deploy ruim
-fica vários minutos sem rollback. No gráfico de cima, as curvas da árvore e do A* ficam sobrepostas e perto de zero,
-enquanto a da aleatória desce a cada episódio.
+Figura~\ref{fig:painel}, cada causa aparece com a sua pista: os lotes ruins com a validação alta, as quedas da API com
+o erro 502 e o deploy ruim com o erro 500. No gráfico de cima, as curvas da árvore, do A* e do Q-learning ficam juntas
+perto de zero, enquanto a da aleatória despenca no minuto em que ela manda dado ruim para o Gold ($-50$) e continua
+descendo com o custo das ações.
 
 \begin{figure}[H]
   \centering
   \includegraphics[width=\linewidth]{painel.jpg}
-  \caption{O painel no Grafana com os incidentes de serviço ligados (semente 8, minuto 34; o gráfico de cima cobre
-    também os episódios anteriores). Abaixo, as faixas da política aleatória: status dos componentes, causa real, ação
-    do agente e pistas do painel. As faixas das outras políticas vêm logo abaixo, no mesmo formato.}
+  \caption{O painel no Grafana com os quatro incidentes ligados, num trecho de um minuto real (fim do episódio da semente 7
+    e começo da semente 8, com meio segundo por minuto simulado). Abaixo, as faixas da árvore: status dos componentes,
+    causa real, ação do agente e pistas do painel. As faixas das outras políticas vêm logo abaixo, no mesmo formato.}
   \label{fig:painel}
 \end{figure}
 
@@ -436,7 +437,6 @@ política, a do A* (ação gulosa nos 6 estados: esperar, esperar, rollback, rei
 
 \section{Discussão}
 
-\pendente{rascunho do lado de Dados; revisar juntos.}
 
 \textbf{Hipóteses.} A pergunta era se o runbook e o agente que aprende chegam perto da recuperação ótima. Os dois
 chegam, de jeitos diferentes. O runbook fica a 1,8 ponto do A* por episódio ($-19{,}8$ contra $-18{,}0$) e é ótimo em
@@ -455,14 +455,20 @@ ruído, então os 2916 painéis possíveis viram 6 estados, e o problema fica f�
 vê o relógio, e por isso não aprende o caso do fim do episódio. Os incidentes acontecem um por vez, sem cascata entre
 componentes, e o custo de cada ação é sempre o mesmo.
 
+Em relação à proposta inicial, o escopo foi reduzido para caber no prazo: ficaram de fora a latência do gateway, o
+cache, o circuit breaker, escalar recursos, o backfill e chamar um humano, além do SLA do Gold que vence com atraso. O
+papel do A* também mudou. A ideia era usá-lo para decidir a ordem de recuperação no grafo de dependências, mas com um
+incidente por vez não há ordem a decidir, e ele virou o gabarito com a causa conhecida. Pelo mesmo motivo ficaram de
+fora o D* Lite, que replanejaria quando um incidente novo surge no meio da recuperação, e o MCTS.
+
 \textbf{Melhorias.} Pistas ambíguas ou com ruído (um 502 que às vezes vem de um deploy ruim, um alerta de validação
 falso) tornariam a observação de fato parcial e exigiriam memória ou crença sobre a causa; incidentes sobrepostos e
-propagação entre componentes aumentariam o espaço de estados; e o minuto do episódio (ou uma faixa dele) no estado
+propagação entre componentes aumentariam o espaço de estados e dariam ao A* e ao D* Lite uma ordem de recuperação
+para decidir; e o minuto do episódio (ou uma faixa dele) no estado
 resolveria a diferença de fim de horizonte.
 
 \section{Conclusões}
 
-\pendente{rascunho do lado de Dados; revisar juntos.}
 
 O IncidentSim mostrou que dá para estudar as três técnicas da disciplina num problema real de engenharia, o plantão de
 uma plataforma de dados, montado como um ambiente do Gymnasium. Nos 1000 episódios de avaliação, o Q-learning aprendeu,

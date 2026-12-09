@@ -39,7 +39,7 @@ Antes de gravar:
 
 - Rodar `python -m incidentsim.demo --seed 7`.
 - Mostrar um incidente minuto a minuto: o painel que o agente vê e a ação de cada política.
-- Fechar na tabela de resumo: na mesma semente a aleatória perde muito mais que a árvore e o A*.
+- Fechar na tabela de resumo da semente 7: aleatória −134, árvore −29, A* e Q-learning −26.
 
 ## 3:30 – Árvore de comportamento
 
@@ -56,29 +56,35 @@ Antes de gravar:
 - Nó: cópia do ambiente. Vizinhos: as 5 ações. Custo: o oposto da recompensa.
 - Uma busca por incidente, para o A* não "ganhar" empurrando um incidente para depois do fim do episódio.
 - Heurística: minutos até a API voltar, ou ações de conserto que faltam × 0,5. Comparada com h = 0, dá o mesmo custo
-  (admissível) com menos nós.
+  (admissível), mas não poupa nenhum nó: o relógio fica fora da chave do nó, então toda ação errada leva a um estado
+  já visto, mais caro, e é podada. Achado honesto, não esconder.
 
 ## 6:00 – Q-learning
 
-- Discretização: o painel vira um inteiro entre 2916 estados, 5 ações.
-- Hiperparâmetros, laço de treino e curva de recompensa média por episódio.
-- O que ele aprendeu (ou não) a ler das pistas.
+- Discretização: o painel vira um inteiro entre 2916 estados, 5 ações; só 6 painéis acontecem de verdade.
+- 5 agentes × 5000 episódios, α decrescente (com α constante a estimativa não assenta).
+- Curva de aprendizado: empata com o A* entre os episódios 50 e 125 e termina com a política do A* nos 5 agentes.
+- Ele aprendeu a ler a pista da validação, que o runbook ignora no primeiro minuto.
 
 ## 7:15 – Painel no Grafana
 
 - Exportador → Prometheus → Grafana, tudo com `docker compose up`.
 - As políticas jogando ao vivo, lado a lado, na mesma semente.
 - Apontar a faixa da causa real (o agente não vê) acima das pistas e da ação: dá para ver se a política leu a pista.
-- Gráfico de recompensa: árvore e A* sobrepostos perto de zero, aleatória descendo; contador de dado ruim no Gold.
+- Gráfico de recompensa: A* e Q-learning sobrepostos, a árvore se separando a cada lote ruim, a aleatória descendo;
+  contador de dado ruim no Gold (só a aleatória sobe).
 
 ## 8:30 – Resultados
 
-- Tabela de média ± desvio padrão da recompensa e das métricas, por política, nas sementes de avaliação.
-- Nós expandidos do A* com a heurística e com h = 0, por incidente.
-- Linha do tempo de um lote ruim para cada política.
+- 1000 sementes de avaliação: aleatória −105,0, árvore −19,8, A* −18,0, Q-learning −18,1.
+- Por incidente: a árvore é ótima em três dos quatro e perde só no lote ruim (2,94 min de Gold desatualizado contra
+  1,99), por reiniciar antes da quarentena.
+- Linha do tempo do lote ruim (semente 200002) com as 4 políticas.
 
 ## 9:30 – Conclusão
 
-- Resposta à pergunta do trabalho.
-- Limitações e o que faríamos a seguir.
+- Resposta: os dois chegam perto do ótimo. O Q-learning empata com o A*; o runbook fica a 1,8 ponto, por escolha de
+  projeto.
+- Limitação: cada causa tem uma pista própria e sem ruído, então o problema fica fácil para o Q-learning.
+- Próximos passos: pistas ambíguas, incidentes simultâneos e propagação entre componentes.
 - Links do código e do relatório na descrição.

@@ -90,19 +90,19 @@ Planejamento do projeto final descrito no [README](./README.md). A proposta prev
 
 **M1 — ambiente (D5)**
 - [x] `IncidentSimEnv` roda com `reset`/`step` e semente fixa
-- [ ] Os 4 incidentes acontecem e têm o conserto certo funcionando
+- [x] Os 4 incidentes acontecem e têm o conserto certo funcionando
 - [x] Política aleatória roda e as métricas saem numa tabela
 
 **M2 — políticas (D9)**
-- [ ] Árvore de comportamento resolve os 4 incidentes
-- [ ] Q-learning treinado e avaliado em sementes separadas
+- [x] Árvore de comportamento resolve os 4 incidentes
+- [x] Q-learning treinado e avaliado em sementes separadas
 - [x] A\* devolve a sequência ótima com a causa conhecida
-- [ ] As 4 políticas rodam no mesmo conjunto de sementes
+- [x] As 4 políticas rodam no mesmo conjunto de sementes
 
 **M3 — code freeze (D11)**
-- [ ] Experimentos finais rodados e salvos
-- [ ] Gráficos e linha do tempo dos incidentes prontos
-- [ ] Testes passando e README atualizado com instruções de execução
+- [x] Experimentos finais rodados e salvos
+- [x] Gráficos e linha do tempo dos incidentes prontos
+- [x] Testes passando e README atualizado com instruções de execução
 
 **Entrega (14/12)**
 - [ ] Relatório

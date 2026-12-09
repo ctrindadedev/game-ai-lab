@@ -19,12 +19,16 @@ O runbook imita o que um time de backend escreve para o plantão:
         lote já em quarentena          -> reprocessar
         ainda não reiniciou o Silver   -> reiniciar (o conserto mais comum)
         erro de validação alto         -> quarentena
-        senão                          -> esperar
+        senão                          -> reiniciar de novo
     Tudo ok                            -> esperar
 
 O passo "reiniciar primeiro" é de propósito: é o que um runbook costuma mandar
 fazer, e ele erra no lote ruim (perde um minuto e o custo de uma ação). É esse
 o tipo de diferença que a comparação com o Q-learning e o A* deve medir.
+
+A memória do reinício só é zerada quando o painel mostra o Silver ok. Se um
+incidente de dados termina e outro começa no mesmo minuto, o Silver nunca
+aparece ok; o "reiniciar de novo" cobre o job falhou nesse caso.
 
 O runbook nunca reprocessa sem quarentena, então nunca manda dado ruim para o
 Gold. Ele só lê o painel (a observação), nunca a causa real.
@@ -181,7 +185,7 @@ def montar_runbook() -> No:
                 Sequencia("Lote ruim",
                           Condicao("Erro de validação alto?", validacao_alta),
                           Acao("Pôr o lote em quarentena", QUARENTENA_LOTE)),
-                Acao("Esperar o Silver voltar", ESPERAR),
+                Acao("Reiniciar o Silver de novo", REINICIAR_SILVER),
             ),
         ),
         Acao("Tudo ok: esperar", ESPERAR),

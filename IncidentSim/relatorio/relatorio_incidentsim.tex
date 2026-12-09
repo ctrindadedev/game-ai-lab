@@ -133,7 +133,8 @@ ser copiado com o sorteio inteiro (\texttt{clonar}), o que o A* usa para simular
 A árvore usa os nós do slide 3.1: folhas de ação e de condição, que dependem do domínio, e composições de sequência
 (todas as filhas precisam ter sucesso) e de seleção (basta uma). A cada minuto a árvore é percorrida uma vez a partir
 da raiz; a folha de ação que roda escolhe a ação do minuto. A única memória é um \emph{blackboard} que guarda se o
-Silver já foi reiniciado no incidente atual.
+Silver já foi reiniciado. Ela só é zerada quando o painel mostra o Silver ok; se um incidente de dados termina e outro
+começa no mesmo minuto, isso não acontece, e o último passo (reiniciar de novo) cobre o job falhou nesse caso.
 
 \begin{figure}[H]
   \centering\small
@@ -150,7 +151,7 @@ Silver já foi reiniciado no incidente atual.
             [Sequência] Lote em quarentena? -> Reprocessar o lote
             [Sequência] Ainda não reiniciou o Silver? -> Reiniciar o Silver
             [Sequência] Erro de validação alto? -> Pôr o lote em quarentena
-            [Ação] Esperar o Silver voltar
+            [Ação] Reiniciar o Silver de novo
     [Ação] Tudo ok: esperar
 \end{BVerbatim}
   \caption{O runbook, condensado a partir da saída de \texttt{desenhar()} em \texttt{politicas/arvore.py}.}

@@ -186,18 +186,69 @@ slide, é conseguir simular rápido o resultado de uma ação; aqui isso é a c�
 
 \subsubsection*{Q-learning}
 
-\pendente{discretização do painel (decisão 7), hiperparâmetros e laço de treino.}
+\textbf{Discretização do painel.} O Q-learning tabular precisa de um estado inteiro. Todos os campos do painel já são
+discretos, então não há faixas para escolher: cada campo vira um dígito de um número em base mista, com as bases tiradas
+do próprio espaço de observação (\texttt{incidentsim/discretizacao.py}). O painel com tudo ok vira o estado 0, e a
+Q-table tem $2916 \times 5$ entradas. Na prática, com um incidente por vez, só \textbf{6 estados} aparecem: tudo ok, API
+caiu (gateway fora com 502), deploy ruim (gateway fora com 500), job falhou (Silver degradado com validação baixa), lote
+ruim (Silver degradado com validação alta) e lote ruim em quarentena. Os campos de erro do gateway e de quarentena
+ficam no estado porque, sem eles, o mesmo estado pediria ações diferentes (ver ``Dificuldades e desafios'').
+
+\textbf{Agente.} O agente é o mesmo da 2ª unidade (\texttt{QLearningAgent}), copiado para o pacote, com a regra
+\[
+Q(s,a) \leftarrow Q(s,a) + \alpha\,\bigl[r + \gamma \max_{a'} Q(s',a') - Q(s,a)\bigr].
+\]
+O laço de treino é novo em um ponto: o episódio do IncidentSim só acaba por tempo, e o minuto 120 não é um estado
+terminal de verdade (a plataforma continua igual depois dele). Por isso, quando o episódio é truncado, o alvo continua
+usando a estimativa do próximo estado; só um fim por \texttt{terminated} zeraria o futuro. A política final é a gulosa;
+em estados nunca visitados o empate fica com \texttt{esperar}, a ação de custo zero.
+
+\textbf{Hiperparâmetros.} $\gamma = 0{,}95$; $\varepsilon$ cai linearmente de 1,0 a 0,05 ao longo dos 5000 episódios; e
+$\alpha$ cai linearmente de 0,1 a 0,01. A taxa de aprendizado decrescente foi escolhida comparando seis configurações,
+com 10 agentes cada (Tabela~\ref{tab:alpha}). Com $\alpha$ constante, parte dos agentes termina com ações inúteis nos
+estados em que as ações só diferem pelo custo de 0,5 --- por exemplo, \texttt{rollback\_gateway} com tudo ok, a cada
+minuto. O ruído do sorteio de incidentes no alvo é maior que essa diferença, e só um $\alpha$ que diminui faz a média
+assentar.
+
+\begin{table}[H]
+  \centering\small
+  \begin{tabular}{lcc}
+    \toprule
+    Taxa de aprendizado & Agentes na política ótima & Recompensa gulosa (200 sementes) \\
+    \midrule
+    constante, $\alpha = 0{,}1$ & 7/10 & $-29{,}1 \pm 20{,}8$ \\
+    constante, $\alpha = 0{,}05$ & 9/10 & $-23{,}3 \pm 15{,}7$ \\
+    por episódio, $0{,}1 \to 0{,}01$ (escolhida) & 10/10 & $-18{,}1 \pm 0{,}0$ \\
+    por episódio, $0{,}5 \to 0{,}001$ & 10/10 & $-18{,}1 \pm 0{,}0$ \\
+    por visitas, $\alpha = 1/(1+N(s,a))^{0{,}8}$ & 10/10 & $-18{,}1 \pm 0{,}0$ \\
+    por visitas, $\alpha = 1/(1+N(s,a))^{0{,}6}$ & 10/10 & $-18{,}1 \pm 0{,}0$ \\
+    \bottomrule
+  \end{tabular}
+  \caption{Escolha da taxa de aprendizado: 10 agentes por configuração, 5000 episódios cada. ``Política ótima'' é
+    acertar a ação nos 6 estados que aparecem.}
+  \label{tab:alpha}
+\end{table}
 
 \subsubsection*{Protocolo}
 
 \begin{itemize}
-  \item \textbf{Treino do Q-learning:} 5 sementes do agente, 5000 episódios cada, com teste guloso a cada 25 episódios,
-    como no relatório de Q-learning da 2ª unidade.
-  \item \textbf{Avaliação:} um bloco de sementes do ambiente separado do treino, o mesmo para as quatro políticas, com
-    os quatro incidentes ligados. \pendente{número de episódios de avaliação.}
+  \item \textbf{Treino do Q-learning:} 5 sementes do agente, 5000 episódios cada, com teste guloso a cada 25 episódios
+    em 20 sementes de validação, como no relatório de Q-learning da 2ª unidade.
+  \item \textbf{Sementes do ambiente em três blocos que não se misturam:} treino (agente $k$, episódio $e$: semente
+    $10000\,k + e$), validação (100000 a 100019) e avaliação (200000 a 200999).
+  \item \textbf{Avaliação:} os mesmos 1000 episódios para as quatro políticas, com os quatro incidentes ligados. O
+    Q-learning é avaliado uma vez para cada um dos 5 agentes treinados (5000 episódios), para que a variação entre
+    treinos também apareça.
   \item \textbf{Critério de parada:} número fixo de episódios.
   \item \textbf{Ferramentas:} Python, Gymnasium, NumPy, pandas, Matplotlib e pytest.
 \end{itemize}
+
+\textbf{Pipeline dos experimentos.} Um único comando (\texttt{python -m incidentsim.experimentos}, cerca de um minuto e
+meio) treina os agentes, roda a avaliação e grava as saídas em camadas, como numa plataforma de dados: \textbf{Bronze}
+com cada minuto de cada episódio (o painel codificado, a ação, a recompensa e a causa real); \textbf{Silver} com uma
+linha por episódio, por incidente e por episódio de treino; e \textbf{Gold} com as tabelas agregadas deste relatório.
+Os testes conferem que as camadas batem entre si (por exemplo, a soma dos minutos de Gold desatualizado dos incidentes é
+a do episódio). As figuras saem do notebook \texttt{analise.ipynb}, que lê só Silver e Gold.
 
 \subsection{Procedimentos de execução e avaliação}
 
@@ -254,25 +305,170 @@ enquanto a da aleatória desce a cada episódio.
 
 \section{Resultados}
 
-\pendente{experimentos finais com os quatro incidentes.}
+\subsection*{Comparação das políticas}
 
-\begin{itemize}
-  \item \pendente{tabela comparativa: média e desvio padrão da recompensa e das métricas por política.}
-  \item \pendente{curva de recompensa média por episódio do Q-learning.}
-  \item \pendente{A*: nós expandidos com a heurística da causa e com $h = 0$, por tipo de incidente.}
-  \item \pendente{linha do tempo de um lote ruim para cada política.}
-\end{itemize}
+A Tabela~\ref{tab:resumo} resume os 1000 episódios de avaliação, com os quatro incidentes ligados. A Figura~\ref{fig:recompensa}
+mostra a distribuição da recompensa por episódio.
+
+\begin{table}[H]
+  \centering\small
+  \begin{tabular}{lrrrrrr}
+    \toprule
+    Política & Episódios & Recompensa & \shortstack[r]{Min de Gold\\desatualizado} & Ações & Incidentes & \shortstack[r]{Dado ruim\\no Gold} \\
+    \midrule
+    Aleatória & 1000 & $-105{,}02 \pm 41{,}55$ & $27{,}04 \pm 11{,}77$ & $96{,}27$ & $4{,}95$ & $0{,}60$ \\
+    Árvore (runbook) & 1000 & $-19{,}83 \pm 8{,}79$ & $16{,}42 \pm 8{,}11$ & $6{,}82$ & $5{,}47$ & $0$ \\
+    A* & 1000 & $-18{,}04 \pm 8{,}32$ & $15{,}26 \pm 7{,}95$ & $5{,}56$ & $5{,}54$ & $0$ \\
+    Q-learning & 5000 & $-18{,}05 \pm 8{,}32$ & $15{,}26 \pm 7{,}95$ & $5{,}57$ & $5{,}54$ & $0$ \\
+    \bottomrule
+  \end{tabular}
+  \caption{Média $\pm$ desvio padrão por episódio de 120 minutos, nas sementes 200000 a 200999. O Q-learning soma os
+    5 agentes treinados, cada um avaliado nas 1000 sementes.}
+  \label{tab:resumo}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\linewidth]{recompensa_politicas.png}
+  \caption{Recompensa por episódio nas 1000 sementes de avaliação (caixa: quartis; traço: mediana; bigodes sem os
+    pontos extremos).}
+  \label{fig:recompensa}
+\end{figure}
+
+Uma política mais lenta enfrenta menos incidentes (4,95 por episódio na aleatória, contra 5,54 no A*). Não é sorte: o
+sorteio é indexado pelos minutos saudáveis, então quem demora a consertar consome uma parte menor da mesma sequência
+antes do minuto 120. Por isso, além do total por episódio, as métricas também são comparadas por incidente
+(Tabela~\ref{tab:incidente} e Figura~\ref{fig:gold-incidente}).
+
+\begin{table}[H]
+  \centering\small
+  \begin{tabular}{lrrrr}
+    \toprule
+    Incidente & Aleatória & Árvore (runbook) & A* & Q-learning \\
+    \midrule
+    API caiu & 7,35 & 7,37 & 7,33 & 7,33 \\
+    Deploy ruim & 4,84 & 1,00 & 1,00 & 1,00 \\
+    Job falhou & 5,05 & 1,00 & 1,00 & 1,00 \\
+    Lote ruim & 4,72 & 2,94 & 1,99 & 1,99 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Minutos de Gold desatualizado por incidente (o tempo até a plataforma voltar a entregar dado novo). Cerca de
+    5\% dos incidentes começam perto do minuto 120 e terminam sem conserto para qualquer política.}
+  \label{tab:incidente}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\linewidth]{gold_por_incidente.png}
+  \caption{Minutos de Gold desatualizado por tipo de incidente e política.}
+  \label{fig:gold-incidente}
+\end{figure}
+
+\subsection*{Curva de aprendizado do Q-learning}
+
+A Figura~\ref{fig:curva} mostra o teste guloso a cada 25 episódios. Os agentes empatam pela primeira vez com o A*
+entre os episódios 50 e 125, mas ainda oscilam: com $\alpha$ e $\varepsilon$ altos, uma visita a um estado raro pode
+trocar a ação gulosa dele. A última queda na média acontece no episódio 4225; a partir daí os 5 agentes ficam na mesma
+política, a do A* (ação gulosa nos 6 estados: esperar, esperar, rollback, reiniciar, quarentena e reprocessar).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\linewidth]{curva_aprendizado.png}
+  \caption{Recompensa da política gulosa nas 20 sementes de validação, ao longo do treino. Linha: média dos 5 agentes;
+    faixa: do pior ao melhor agente. Tracejadas: o A* e o runbook nas mesmas sementes.}
+  \label{fig:curva}
+\end{figure}
+
+\subsection*{Nós expandidos pelo A*}
+
+\begin{table}[H]
+  \centering\small
+  \begin{tabular}{lrrrrrr}
+    \toprule
+    & & & \multicolumn{2}{c}{Nós expandidos} & \multicolumn{2}{c}{Tempo por busca (ms)} \\
+    \cmidrule(lr){4-5}\cmidrule(lr){6-7}
+    Incidente & Buscas & Custo & heurística & $h = 0$ & heurística & $h = 0$ \\
+    \midrule
+    API caiu & 251 & 6,60 & 7,53 & 7,53 & 12,4 & 12,2 \\
+    Deploy ruim & 286 & 0,53 & 1,00 & 1,00 & 2,1 & 2,0 \\
+    Job falhou & 283 & 0,56 & 1,00 & 1,00 & 2,0 & 1,9 \\
+    Lote ruim & 291 & 2,04 & 1,99 & 1,99 & 3,7 & 3,7 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Uma busca por incidente sorteado nas 200 primeiras sementes de avaliação. O custo é o mesmo com as duas
+    heurísticas em todas as buscas.}
+  \label{tab:astar}
+\end{table}
+
+\subsection*{Linha do tempo de um lote ruim}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{linha_do_tempo_lote_ruim.png}
+  \caption{O mesmo lote ruim (semente 200002, começo no minuto 75) visto por cada política. A faixa colorida marca os
+    minutos com o Gold desatualizado; à direita, a recompensa na janela.}
+  \label{fig:linha-tempo}
+\end{figure}
 
 \subsection*{Análise qualitativa}
 
-\pendente{comportamentos observados.}
+\begin{itemize}
+  \item \textbf{Q-learning e A*.} O Q-learning aprendeu exatamente a política do A*, sem conhecer a causa. A diferença
+    de 0,01 na média vem de 19 dos 1000 episódios, iguais para os 5 agentes: um lote ruim começa no minuto 118, e não dá
+    mais tempo de terminar o conserto. O A* conhece o horizonte e espera; o Q-learning não vê o relógio, põe o lote em
+    quarentena e paga 0,5 à toa.
+  \item \textbf{Runbook.} Nos incidentes de serviço e no job falhou, o runbook é ótimo (1 minuto de Gold desatualizado,
+    igual ao A*). Ele só perde no lote ruim: em 1335 de 1381 lotes ruins a primeira ação foi reiniciar o Silver, o que
+    custa um minuto e uma ação a mais (2,94 minutos contra 1,99; Figura~\ref{fig:linha-tempo}). Os 46 casos restantes
+    são lotes que começam logo depois de um reinício, quando o \emph{blackboard} ainda diz que o Silver já foi
+    reiniciado. Por isso ele empata com o A* em 25\% dos episódios (os que não têm lote ruim) e perde nos outros 75\%.
+  \item \textbf{API caiu.} Nenhuma política recupera mais rápido que as outras (cerca de 7,3 minutos), porque não existe
+    ação que acelere a volta da API externa. A diferença está só no custo: a aleatória age 5,8 vezes por queda da API,
+    as outras esperam.
+  \item \textbf{Aleatória.} É a única que manda dado ruim para o Gold: em 48\% dos lotes ruins ela reprocessa antes da
+    quarentena (0,6 vez por episódio, a $-50$ cada). Com 96 ações por episódio, o custo das ações sozinho ($-48$)
+    já é quase metade do prejuízo.
+  \item \textbf{Heurística do A*.} A heurística da causa é admissível (o custo encontrado é sempre o da busca de custo
+    uniforme), mas não poupa nenhum nó (Tabela~\ref{tab:astar}). Como o relógio fica fora da chave do nó, toda ação
+    errada leva a um estado já visto com custo maior e é descartada antes de ser expandida; a busca de custo uniforme já
+    segue um caminho só.
+\end{itemize}
 
 \section{Discussão}
 
-\pendente{hipóteses confirmadas, comportamento frente à teoria, limitações e melhorias.}
+\pendente{rascunho do lado de Dados; revisar juntos.}
+
+\textbf{Hipóteses.} A pergunta era se o runbook e o agente que aprende chegam perto da recuperação ótima. Os dois
+chegam, de jeitos diferentes. O runbook fica a 1,8 ponto do A* por episódio ($-19{,}8$ contra $-18{,}0$) e é ótimo em
+três dos quatro incidentes; o que ele perde vem de uma escolha de projeto (reiniciar primeiro), não de falta de
+informação, já que a pista da validação estava no painel. O Q-learning fica a 0,01 ponto do A*: ele aprendeu a ler a
+pista que o runbook ignora.
+
+\textbf{Comportamento frente à teoria.} O resultado do Q-learning é o esperado para um MDP pequeno e com estado de
+Markov: com exploração suficiente e taxa de aprendizado decrescente, ele converge para a política ótima. A Tabela~\ref{tab:alpha}
+mostra o outro lado da teoria: com $\alpha$ constante a estimativa não assenta, e diferenças pequenas entre ações (0,5)
+ficam abaixo do ruído. O A* se comporta como a teoria prevê para uma heurística admissível, mas o ganho da heurística
+depende de haver ramos baratos para cortar, e aqui a poda de estados repetidos já os elimina.
+
+\textbf{Limitações.} A observação parcial é menor do que parecia no projeto: cada causa tem uma pista própria e sem
+ruído, então os 2916 painéis possíveis viram 6 estados, e o problema fica fácil para o Q-learning. O agente também não
+vê o relógio, e por isso não aprende o caso do fim do episódio. Os incidentes acontecem um por vez, sem cascata entre
+componentes, e o custo de cada ação é sempre o mesmo.
+
+\textbf{Melhorias.} Pistas ambíguas ou com ruído (um 502 que às vezes vem de um deploy ruim, um alerta de validação
+falso) tornariam a observação de fato parcial e exigiriam memória ou crença sobre a causa; incidentes sobrepostos e
+propagação entre componentes aumentariam o espaço de estados; e o minuto do episódio (ou uma faixa dele) no estado
+resolveria a diferença de fim de horizonte.
 
 \section{Conclusões}
 
-\pendente{principais observações e próximos passos.}
+\pendente{rascunho do lado de Dados; revisar juntos.}
+
+O IncidentSim mostrou que dá para estudar as três técnicas da disciplina num problema real de engenharia, o plantão de
+uma plataforma de dados, montado como um ambiente do Gymnasium. Nos 1000 episódios de avaliação, o Q-learning aprendeu,
+só com o painel, a mesma recuperação que o A* encontra conhecendo a causa ($-18{,}05$ contra $-18{,}04$); o runbook
+escrito à mão ficou perto ($-19{,}83$), perdendo só no lote ruim; e a política aleatória ficou muito atrás ($-105{,}02$),
+inclusive mandando dado ruim para o Gold. O principal próximo passo é tornar as pistas ambíguas, para que a observação
+parcial pese de verdade e a diferença entre aprender e seguir um roteiro apareça com mais força.
 
 \end{document}

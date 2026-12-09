@@ -58,7 +58,7 @@ Recompensa por minuto:
 |----------|-------|--------|
 | Aleatória | Base de comparação, o pior caso | [`politicas/aleatoria.py`](./incidentsim/politicas/aleatoria.py) |
 | Árvore de comportamento | O "runbook" escrito à mão, como o que um time de backend escreve para quando o sistema cai | [`politicas/arvore.py`](./incidentsim/politicas/arvore.py) |
-| Q-learning | O agente aprende sozinho, a partir dos sintomas e das pistas | |
+| Q-learning | O agente aprende sozinho, a partir dos sintomas e das pistas | [`politicas/qlearning.py`](./incidentsim/politicas/qlearning.py) |
 | A* | O gabarito: conhece a causa real e busca a sequência ótima de ações, uma busca por incidente. Não é uma política realizável, e sim um limite inferior de prejuízo com informação perfeita | [`politicas/astar.py`](./incidentsim/politicas/astar.py) |
 
 **Pergunta do trabalho:** o runbook escrito à mão e o agente que aprende chegam perto da recuperação ótima?
@@ -67,16 +67,35 @@ Recompensa por minuto:
 
 ### Exemplo de funcionamento
 
-No minuto 3 chega um lote ruim na ingestão.
+Na semente 200002, um lote ruim chega na ingestão no minuto 75. O painel mostra o Silver degradado a partir do minuto 76:
 
 | Minuto | Runbook (árvore) | Q-learning | A* (sabe a causa) |
 |--------|------------------|------------|-------------------|
-| 4 | Silver degradado → reinicia o Silver ❌ | Quarentena do lote | Quarentena do lote |
-| 5 | Quarentena do lote | Reprocessa o Silver | Reprocessa o Silver |
-| 6 | Reprocessa o Silver | Gold atualizado ✅ | Gold atualizado ✅ |
-| 7 | Gold atualizado ✅ | | |
+| 76 | Silver degradado → reinicia o Silver ❌ | Quarentena do lote | Quarentena do lote |
+| 77 | Quarentena do lote | Reprocessa o lote → Gold atualizado ✅ | Reprocessa o lote → Gold atualizado ✅ |
+| 78 | Reprocessa o lote → Gold atualizado ✅ | | |
 
-Nesse caso, o Q-learning chegou ao ótimo e o runbook perdeu um minuto por errar o diagnóstico.
+O Q-learning chegou ao ótimo sem saber a causa (ele leu a pista de validação alta), e o runbook perdeu um minuto e uma ação por mandar reiniciar primeiro.
+
+![Linha do tempo de um lote ruim](./relatorio/figuras/linha_do_tempo_lote_ruim.png)
+
+### Resultados
+
+As 4 políticas nas mesmas 1000 sementes de avaliação, com os 4 incidentes ligados. O Q-learning soma os 5 agentes treinados, cada um avaliado nas 1000 sementes:
+
+| Política | Recompensa por episódio | Min de Gold desatualizado | Ações | Dado ruim no Gold |
+|----------|-------------------------|---------------------------|-------|-------------------|
+| Aleatória | -105,02 ± 41,55 | 27,04 | 96,27 | 0,60 |
+| Árvore (runbook) | -19,83 ± 8,79 | 16,42 | 6,82 | 0 |
+| A* | -18,04 ± 8,32 | 15,26 | 5,56 | 0 |
+| Q-learning | -18,05 ± 8,32 | 15,26 | 5,57 | 0 |
+
+- **Q-learning:** aprende a mesma política do A* (só 6 dos 2916 estados do painel aparecem, e cada incidente tem uma pista própria). A diferença de 0,01 vem de lotes ruins que começam no minuto 118: o A* sabe que não dá tempo e espera, o Q-learning não vê o relógio.
+- **Runbook:** ótimo em 3 dos 4 incidentes; perde só no lote ruim, porque reinicia o Silver antes da quarentena.
+- **A\*:** a heurística da causa é admissível, mas não poupa nós, porque as ações erradas levam a estados repetidos que já são podados.
+- **Aleatória:** a única que manda dado ruim para o Gold (reprocessa antes da quarentena em 48% dos lotes ruins).
+
+Mais tabelas e figuras no [notebook de análise](./analise.ipynb) e no [relatório](./relatorio/relatorio_incidentsim.tex).
 
 ### Relação com a disciplina
 
@@ -97,11 +116,16 @@ incidentsim/
   env.py           IncidentSimEnv (Gymnasium): relógio, sorteio e recompensa
   servicos.py      API externa, gateway e deploy
   dados.py         ingestão, Bronze, Silver e Gold
+  discretizacao.py painel → inteiro (2916 estados), para a Q-table
   rodar.py         roda um episódio e devolve uma linha por minuto
+  experimentos.py  treino do Q-learning e avaliação das 4 políticas
   demo.py          linha do tempo de um episódio para cada política
   exportador.py    métricas das políticas para o Prometheus
-  politicas/       aleatória, árvore de comportamento e A*
+  politicas/       aleatória, árvore de comportamento, A* e Q-learning (com a Q-table treinada)
 tests/
+resultados/        saída do pipeline: gold/, qtables/ e config.json (bronze/ e silver/ não vão para o git)
+analise.ipynb      tabelas e figuras do relatório, a partir de resultados/
+relatorio/         relatório em LaTeX e figuras
 observabilidade/   docker-compose com o exportador, Prometheus e Grafana
 ```
 
@@ -125,9 +149,29 @@ No fim aparece um resumo por política:
 
 ```
 política   recompensa incidentes  min Gold custo ações dado ruim
-aleatoria       -80.0          6        30       -50.0         0
-arvore          -31.5          8        29        -2.5         0
-astar           -31.5          8        29        -2.5         0
+aleatoria      -134.0          6        34       -50.0         1
+arvore          -29.0          8        24        -5.0         0
+astar           -26.0          8        22        -4.0         0
+qlearning       -26.0          8        22        -4.0         0
+```
+
+Experimentos completos (cerca de 1,5 min): treina 5 agentes do Q-learning × 5000 episódios, avalia as 4 políticas nas mesmas 1000 sementes e grava as camadas em `resultados/`:
+
+```bash
+python -m incidentsim.experimentos            # --rapido para uma versão curta
+jupyter nbconvert --to notebook --execute --inplace analise.ipynb
+```
+
+| Camada | Arquivos | Conteúdo |
+|--------|----------|----------|
+| Bronze | `bronze/minutos.csv.gz` | cada minuto de cada episódio: painel codificado, ação, recompensa e causa real |
+| Silver | `silver/episodios.csv`, `incidentes.csv`, `treino_*.csv` | uma linha por episódio, por incidente e por episódio de treino |
+| Gold | `gold/*.csv` | tabelas agregadas do relatório (resumo, por incidente, curva de aprendizado) |
+
+Para treinar só a Q-table usada na demo e no painel:
+
+```bash
+python -m incidentsim.politicas.qlearning
 ```
 
 ### Painel no Grafana

@@ -13,6 +13,9 @@
     "from": "now-3m",
     "to": "now"
   },
+  "timepicker": {
+    "refresh_intervals": ["1s", "5s", "10s", "30s", "1m"]
+  },
   "templating": {
     "list": [
       {
